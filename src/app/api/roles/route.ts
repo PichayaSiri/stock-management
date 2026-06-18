@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import { roles } from "@/db/schema";
+import { desc } from "drizzle-orm";
+
+export async function GET() {
+  try {
+    const data = await db.select().from(roles).orderBy(desc(roles.createdAt));
+    return NextResponse.json(data);
+  } catch (error) {
+    return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const { name, description } = body;
+
+    const newRole = await db
+      .insert(roles)
+      .values({ name, description })
+      .returning();
+
+    return NextResponse.json(newRole[0], { status: 201 });
+  } catch (error: any) {
+    if (error.code === "23505") {
+      return NextResponse.json({ message: "Role already exists" }, { status: 409 });
+    }
+    return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
+  }
+}

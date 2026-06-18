@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: var(--primary);
+  --color-primary-dark: var(--primary-dark);
+  --color-primary-light: var(--primary-light);
+  
+  --color-secondary: var(--secondary);
+  --color-secondary-light: var(--secondary-light);
+
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+
+  --color-border: var(--border);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-cta: var(--cta);
+
+  --font-sans: "Inter", sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+}
+
+@layer base {
+  :root, [data-theme="light"] {
+    --primary: #7C3AED;
+    --primary-dark: #4C1D95;
+    --primary-light: #A78BFA;
+    
+    --secondary: #8B5CF6;
+    --secondary-light: #C4B5FD;
+
+    --background: #FAF5FF;
+    --surface: #FFFFFF;
+    
+    --text: #4C1D95;
+    --text-muted: #7C3AED;
+
+    --border: #E9D5FF;
+    --danger: #EF4444;
+    --success: #10B981;
+    --warning: #F59E0B;
+    --cta: #F97316;
+  }
+
+  [data-theme="dark"] {
+    --primary: #A78BFA;
+    --primary-dark: #DDD6FE;
+    --primary-light: #8B5CF6;
+    
+    --secondary: #C4B5FD;
+    --secondary-light: #5B21B6;
+
+    --background: #1e1b4b; /* deep purple almost black */
+    --surface: #2e1065; /* slightly lighter deep purple */
+    
+    --text: #F3F4F6;
+    --text-muted: #C4B5FD;
+
+    --border: #4C1D95;
+    --danger: #F87171;
+    --success: #34D399;
+    --warning: #FBBF24;
+    --cta: #FB923C;
+  }
+
+  html, body {
+    @apply bg-background text-text font-sans antialiased;
+  }
+}
