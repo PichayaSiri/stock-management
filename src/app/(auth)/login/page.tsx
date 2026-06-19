@@ -17,7 +17,7 @@ export default function LoginPage() {
     setError("");
 
     if (!username || !password) {
-      setError("Please enter username and password");
+      setError("กรุณากรอกชื่อผู้ใช้งานและรหัสผ่าน");
       return;
     }
 
@@ -33,7 +33,7 @@ export default function LoginPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.message || "Something went wrong");
+        throw new Error(data.message || "เกิดข้อผิดพลาดบางอย่าง");
       }
 
       router.push("/dashboard");
@@ -45,44 +45,43 @@ export default function LoginPage() {
   };
 
   return (
-  return (
     <div className="flex items-center justify-center min-h-screen bg-background p-6">
       <div className="w-full max-w-[400px] bg-surface rounded-2xl shadow-md p-10 border border-border transition-all duration-300 hover:shadow-lg hover:-translate-y-1">
         <div className="text-center mb-8">
           <div className="text-3xl font-extrabold text-primary mb-4 flex items-center justify-center">
             <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-package mr-2">
-              <path d="M16.5 9.4 7.5 4.21"/>
-              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-              <polyline points="3.29 7 12 12 20.71 7"/>
-              <line x1="12" y1="22" x2="12" y2="12"/>
+              <path d="M16.5 9.4 7.5 4.21" />
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              <polyline points="3.29 7 12 12 20.71 7" />
+              <line x1="12" y1="22" x2="12" y2="12" />
             </svg>
             TruckStock
           </div>
-          <h1 className="text-2xl font-semibold text-text mb-2">Welcome back</h1>
-          <p className="text-[0.95rem] text-text-muted">Enter your credentials to access the system</p>
+          <h1 className="text-2xl font-semibold text-text mb-2">ยินดีต้อนรับ</h1>
+          <p className="text-[0.95rem] text-text-muted">เข้าสู่ระบบด้วยข้อมูลของคุณ</p>
         </div>
 
         <form onSubmit={handleLogin} className="flex flex-col gap-5">
           {error && <div className="bg-red-500/10 text-danger p-3 rounded text-sm font-medium text-center">{error}</div>}
 
           <Input
-            label="Username"
+            label="ชื่อผู้ใช้งาน"
             type="text"
-            placeholder="Enter your username"
+            placeholder="กรอกชื่อผู้ใช้งานของคุณ"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
           />
 
           <Input
-            label="Password"
+            label="รหัสผ่าน"
             type="password"
-            placeholder="Enter your password"
+            placeholder="กรอกรหัสผ่านของคุณ"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
 
           <Button type="submit" isLoading={isLoading} className="mt-2 p-3 text-base">
-            Sign In
+            เข้าสู่ระบบ
           </Button>
         </form>
       </div>

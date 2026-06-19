@@ -68,7 +68,7 @@ export default function ReceivesPage() {
         setFormData({ documentNo: `REC-${Date.now()}`, supplierName: "", poNumber: "", receiverId: "", remarks: "" });
         setReqItems([{ partItemId: "", quantity: 1, unitPrice: 0 }]);
       } else {
-        alert("Error creating receive document");
+        alert("สร้างรายการรับเข้าไม่สำเร็จ");
       }
     } catch (err) {
       console.error(err);
@@ -78,43 +78,43 @@ export default function ReceivesPage() {
   };
 
   const columns: ColumnDef<any>[] = [
-    { header: "Doc No", key: "documentNo" },
+    { header: "เลขที่เอกสาร", key: "documentNo" },
     { 
-      header: "Date", 
+      header: "วันที่", 
       key: "receiveDate",
       cell: (item) => format(new Date(item.receiveDate), "dd/MM/yyyy HH:mm")
     },
-    { header: "Supplier", key: "supplierName" },
-    { header: "PO Number", key: "poNumber" },
+    { header: "ผู้จัดจำหน่าย", key: "supplierName" },
+    { header: "เลขที่ใบสั่งซื้อ (PO)", key: "poNumber" },
     { 
-      header: "Receiver", 
+      header: "ผู้รับเข้า", 
       key: "receiver",
       cell: (item) => `${item.receiver?.firstName || ""} ${item.receiver?.lastName || ""}`
     },
     { 
-      header: "Items", 
+      header: "รายการ", 
       key: "items",
-      cell: (item) => `${item.items?.length || 0} items`
+      cell: (item) => `${item.items?.length || 0} รายการ`
     },
   ];
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col md:flex-row gap-4 md:justify-between md:items-center">
-        <h1 className="text-2xl font-semibold text-text">Receives (รับอะไหล่เข้า)</h1>
-        <Button onClick={() => setIsModalOpen(true)}>+ New Receive</Button>
+        <h1 className="text-2xl font-semibold text-text">รายการรับเข้า</h1>
+        <Button onClick={() => setIsModalOpen(true)}>+ เพิ่มรายการรับเข้า</Button>
       </div>
 
       <div className="bg-surface rounded-xl shadow-sm p-6 border border-border">
-        {isLoading ? <p>Loading...</p> : <Table data={data} columns={columns} keyExtractor={(item) => item.id} />}
+        {isLoading ? <p>กำลังโหลด...</p> : <Table data={data} columns={columns} keyExtractor={(item) => item.id} />}
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Receive Parts">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="รับเข้าอะไหล่">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col md:grid md:grid-cols-2 gap-4">
-            <Input label="Document No *" required value={formData.documentNo} onChange={(e) => setFormData({ ...formData, documentNo: e.target.value })} />
+            <Input label="เลขที่เอกสาร *" required value={formData.documentNo} onChange={(e) => setFormData({ ...formData, documentNo: e.target.value })} />
             <Select
-              label="Receiver *"
+              label="ผู้รับเข้า *"
               required
               value={formData.receiverId}
               onChange={(e) => setFormData({ ...formData, receiverId: e.target.value })}
@@ -123,12 +123,12 @@ export default function ReceivesPage() {
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-            <Input label="Supplier Name" value={formData.supplierName} onChange={(e) => setFormData({ ...formData, supplierName: e.target.value })} />
-            <Input label="PO Number" value={formData.poNumber} onChange={(e) => setFormData({ ...formData, poNumber: e.target.value })} />
+            <Input label="ผู้จัดจำหน่าย" value={formData.supplierName} onChange={(e) => setFormData({ ...formData, supplierName: e.target.value })} />
+            <Input label="เลขที่ใบสั่งซื้อ (PO)" value={formData.poNumber} onChange={(e) => setFormData({ ...formData, poNumber: e.target.value })} />
           </div>
 
           <div style={{ padding: "16px", backgroundColor: "var(--color-background)", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", display: "flex", flexDirection: "column", gap: "12px" }}>
-            <h3>Items to Receive</h3>
+            <h3>รายการอะไหล่ที่รับเข้า</h3>
             {reqItems.map((item, index) => (
               <div key={index} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <div style={{ flex: 1 }}>
@@ -145,7 +145,7 @@ export default function ReceivesPage() {
                 </div>
                 <Input
                   type="number"
-                  placeholder="Qty"
+                  placeholder="จำนวน"
                   required
                   min="1"
                   value={item.quantity}
@@ -158,7 +158,7 @@ export default function ReceivesPage() {
                 />
                 <Input
                   type="number"
-                  placeholder="Price/Unit"
+                  placeholder="ราคา/หน่วย"
                   min="0"
                   step="0.01"
                   value={item.unitPrice}
@@ -172,14 +172,14 @@ export default function ReceivesPage() {
                 <Button type="button" variant="danger" onClick={() => setReqItems(reqItems.filter((_, i) => i !== index))}>X</Button>
               </div>
             ))}
-            <Button type="button" variant="secondary" onClick={() => setReqItems([...reqItems, { partItemId: "", quantity: 1, unitPrice: 0 }])}>+ Add Item</Button>
+            <Button type="button" variant="secondary" onClick={() => setReqItems([...reqItems, { partItemId: "", quantity: 1, unitPrice: 0 }])}>+ เพิ่มรายการ</Button>
           </div>
 
-          <Input label="Remarks" value={formData.remarks} onChange={(e) => setFormData({ ...formData, remarks: e.target.value })} />
+          <Input label="หมายเหตุ" value={formData.remarks} onChange={(e) => setFormData({ ...formData, remarks: e.target.value })} />
 
           <div className="mt-4 flex flex-col md:flex-row gap-3 md:justify-end">
-            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-            <Button type="submit" isLoading={isSubmitting}>Save</Button>
+            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>ยกเลิก</Button>
+            <Button type="submit" isLoading={isSubmitting}>บันทึก</Button>
           </div>
         </form>
       </Modal>

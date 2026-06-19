@@ -25,6 +25,7 @@ export async function POST(request: Request) {
         lastName: employees.lastName,
         roleId: employees.roleId,
         roleName: roles.name,
+        permissions: roles.permissions,
       })
       .from(employees)
       .leftJoin(roles, eq(employees.roleId, roles.id))
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
       firstName: user.firstName,
       lastName: user.lastName,
       role: user.roleName,
+      permissions: user.permissions,
     };
 
     const token = await signToken(payload);

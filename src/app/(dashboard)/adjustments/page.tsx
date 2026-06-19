@@ -64,32 +64,32 @@ export default function AdjustmentsPage() {
         setIsModalOpen(false);
         setFormData({ documentNo: `ADJ-${Date.now()}`, partItemId: "", adjusterId: "", newQuantity: 0, reason: "" });
       } else {
-        setError("Error creating adjustment");
+        setError("สร้างการปรับปรุงสต็อกไม่สำเร็จ");
       }
     } catch (err) {
       console.error(err);
-      setError("An unexpected error occurred");
+      setError("เกิดข้อผิดพลาดที่ไม่คาดคิด");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const columns: ColumnDef<any>[] = [
-    { header: "Doc No", key: "documentNo" },
+    { header: "เลขที่เอกสาร", key: "documentNo" },
     { 
-      header: "Date", 
+      header: "วันที่", 
       key: "adjustmentDate",
       cell: (item) => format(new Date(item.adjustmentDate), "dd/MM/yyyy HH:mm")
     },
     { 
-      header: "Part", 
+      header: "อะไหล่", 
       key: "part",
       cell: (item) => item.partItem ? `${item.partItem.partCode} - ${item.partItem.name}` : "-"
     },
-    { header: "Old Qty", key: "oldQuantity" },
-    { header: "New Qty", key: "newQuantity" },
+    { header: "จำนวนเดิม", key: "oldQuantity" },
+    { header: "จำนวนใหม่", key: "newQuantity" },
     { 
-      header: "Adjuster", 
+      header: "ผู้ปรับปรุง", 
       key: "adjuster",
       cell: (item) => `${item.adjuster?.firstName || ""} ${item.adjuster?.lastName || ""}`
     },
@@ -98,21 +98,21 @@ export default function AdjustmentsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col md:flex-row gap-4 md:justify-between md:items-center">
-        <h1 className="text-2xl font-semibold text-text">Adjustments Management</h1>
-        <Button onClick={() => setIsModalOpen(true)}>+ Add Adjustment</Button>
+        <h1 className="text-2xl font-semibold text-text">จัดการการปรับปรุงสต็อก</h1>
+        <Button onClick={() => setIsModalOpen(true)}>+ เพิ่มการปรับปรุง</Button>
       </div>
 
       <div className="bg-surface rounded-xl shadow-sm p-6 border border-border">
-        {isLoading ? <p>Loading...</p> : <Table data={data} columns={columns} keyExtractor={(item) => item.id} />}
+        {isLoading ? <p>กำลังโหลด...</p> : <Table data={data} columns={columns} keyExtractor={(item) => item.id} />}
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Add Adjustment">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="เพิ่มการปรับปรุง">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {error && <div className="text-danger font-medium text-sm">{error}</div>}
           <div className="flex flex-col md:grid md:grid-cols-2 gap-4">
-            <Input label="Document No *" required value={formData.documentNo} onChange={(e) => setFormData({ ...formData, documentNo: e.target.value })} />
+            <Input label="เลขที่เอกสาร *" required value={formData.documentNo} onChange={(e) => setFormData({ ...formData, documentNo: e.target.value })} />
             <Select
-              label="Adjuster *"
+              label="ผู้ปรับปรุง *"
               required
               value={formData.adjusterId}
               onChange={(e) => setFormData({ ...formData, adjusterId: e.target.value })}
@@ -121,7 +121,7 @@ export default function AdjustmentsPage() {
           </div>
 
           <Select
-            label="Part Item *"
+            label="รายการอะไหล่ *"
             required
             value={formData.partItemId}
             onChange={(e) => setFormData({ ...formData, partItemId: e.target.value })}
@@ -129,7 +129,7 @@ export default function AdjustmentsPage() {
           />
 
           <Input
-            label="New Quantity *"
+            label="จำนวนใหม่ *"
             required
             type="number"
             min="0"
@@ -137,11 +137,11 @@ export default function AdjustmentsPage() {
             onChange={(e) => setFormData({ ...formData, newQuantity: Number(e.target.value) })}
           />
 
-          <Input label="Reason" required value={formData.reason} onChange={(e) => setFormData({ ...formData, reason: e.target.value })} />
+          <Input label="เหตุผล" required value={formData.reason} onChange={(e) => setFormData({ ...formData, reason: e.target.value })} />
 
           <div className="mt-4 flex flex-col md:flex-row gap-3 md:justify-end">
-            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-            <Button type="submit" isLoading={isSubmitting}>Save</Button>
+            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>ยกเลิก</Button>
+            <Button type="submit" isLoading={isSubmitting}>บันทึก</Button>
           </div>
         </form>
       </Modal>

@@ -37,15 +37,15 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold text-text">Dashboard Overview</h1>
+        <h1 className="text-2xl font-semibold text-text">ภาพรวมแดชบอร์ด</h1>
         <div className="flex gap-3">
           <select
             value={timeRange}
             onChange={(e) => setTimeRange(e.target.value)}
             className="px-3 py-2 rounded-md border border-border bg-surface text-text text-sm outline-none cursor-pointer transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/20 hover:border-primary"
           >
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
+            <option value="weekly">รายสัปดาห์</option>
+            <option value="monthly">รายเดือน</option>
           </select>
 
           <select
@@ -53,39 +53,39 @@ export default function DashboardPage() {
             onChange={(e) => setViewBy(e.target.value)}
             className="px-3 py-2 rounded-md border border-border bg-surface text-text text-sm outline-none cursor-pointer transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/20 hover:border-primary"
           >
-            <option value="parts">By Parts</option>
-            <option value="vehicles">By Vehicles</option>
+            <option value="parts">ดูตามอะไหล่</option>
+            <option value="vehicles">ดูตามรถ</option>
           </select>
         </div>
       </div>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-6">
         <div className="bg-surface rounded-xl shadow-sm p-6 border border-border">
-          <div className="text-[0.95rem] text-text-muted">Total Parts in Stock</div>
+          <div className="text-[0.95rem] text-text-muted">จำนวนอะไหล่ในคลัง</div>
           <div className="text-4xl font-bold text-text my-3">1,245</div>
           <div className="text-sm text-success flex items-center gap-1">+12% from last month</div>
         </div>
         <div className="bg-surface rounded-xl shadow-sm p-6 border border-border">
-          <div className="text-[0.95rem] text-text-muted">Total Requisitions</div>
+          <div className="text-[0.95rem] text-text-muted">รายการเบิกทั้งหมด</div>
           <div className="text-4xl font-bold text-text my-3">342</div>
           <div className="text-sm text-danger flex items-center gap-1">-5% from last month</div>
         </div>
         <div className="bg-surface rounded-xl shadow-sm p-6 border border-border">
-          <div className="text-[0.95rem] text-text-muted">Total Receives</div>
+          <div className="text-[0.95rem] text-text-muted">รายการรับเข้าทั้งหมด</div>
           <div className="text-4xl font-bold text-text my-3">156</div>
           <div className="text-sm text-success flex items-center gap-1">+18% from last month</div>
         </div>
         <div className="bg-surface rounded-xl shadow-sm p-6 border border-border">
-          <div className="text-[0.95rem] text-text-muted">Low Stock Alerts</div>
+          <div className="text-[0.95rem] text-text-muted">แจ้งเตือนสินค้าใกล้หมด</div>
           <div className="text-4xl font-bold text-danger my-3">12</div>
-          <div className="text-sm text-danger flex items-center gap-1">Requires attention</div>
+          <div className="text-sm text-danger flex items-center gap-1">ต้องตรวจสอบ</div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-surface rounded-xl shadow-sm p-6 border border-border flex flex-col min-w-0">
           <h2 className="text-2xl font-semibold text-text">
-            {viewBy === "parts" ? "Receives vs Requisitions" : "Expenses by Vehicle"}
+            {viewBy === "parts" ? "รับเข้า เทียบกับ เบิกออก" : "ค่าใช้จ่ายตามรถ"}
           </h2>
           <div className="h-[350px] min-h-[350px] mt-4 w-full min-w-0 relative">
             <ResponsiveContainer width="100%" height="100%">
@@ -114,7 +114,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="bg-surface rounded-xl shadow-sm p-6 border border-border flex flex-col min-w-0">
-          <h2 className="text-2xl font-semibold text-text">Trend ({timeRange})</h2>
+          <h2 className="text-2xl font-semibold text-text">แนวโน้ม ({timeRange === "weekly" ? "รายสัปดาห์" : "รายเดือน"})</h2>
           <div className="h-[350px] min-h-[350px] mt-4 w-full min-w-0 relative">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={mockDataParts}>

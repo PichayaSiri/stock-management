@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import Table, { ColumnDef } from "@/components/ui/Table";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
+import NumericInput from "@/components/ui/NumericInput";
 import Badge from "@/components/ui/Badge";
 
 interface PartItem {
@@ -75,7 +76,7 @@ export default function PartsPage() {
 
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.message || "Failed to create part");
+        throw new Error(data.message || "สร้างรายการอะไหล่ไม่สำเร็จ");
       }
 
       await fetchParts();
@@ -97,41 +98,41 @@ export default function PartsPage() {
   };
 
   const columns: ColumnDef<PartItem>[] = [
-    { header: "Part Code", key: "partCode" },
-    { header: "Name", key: "name" },
-    { header: "Description", key: "description" },
+    { header: "รหัสอะไหล่", key: "partCode" },
+    { header: "ชื่ออะไหล่", key: "name" },
+    { header: "รายละเอียด", key: "description" },
     {
-      header: "Quantity",
+      header: "จำนวน",
       key: "quantity",
       cell: (item) => {
         const isLowStock = item.quantity <= item.minQuantity;
         return (
           <div className="flex items-center gap-2">
             <span>{item.quantity} {item.unit}</span>
-            {isLowStock && <Badge variant="warning">Low Stock</Badge>}
+            {isLowStock && <Badge variant="warning">สินค้าใกล้หมด</Badge>}
           </div>
         );
       },
     },
-    { header: "Price", key: "price", cell: (item) => `฿${item.price}` },
+    { header: "ราคา", key: "price", cell: (item) => `฿${item.price}` },
   ];
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col md:flex-row gap-4 md:justify-between md:items-center">
-        <h1 className="text-2xl font-semibold text-text">Parts Inventory</h1>
-        <Button onClick={() => setIsModalOpen(true)}>+ Add Part</Button>
+        <h1 className="text-2xl font-semibold text-text">คลังอะไหล่</h1>
+        <Button onClick={() => setIsModalOpen(true)}>+ เพิ่มอะไหล่</Button>
       </div>
 
       <div className="bg-surface rounded-xl shadow-sm p-6 border border-border">
         {isLoading ? (
-          <p>Loading parts...</p>
+          <p>กำลังโหลด...</p>
         ) : (
           <Table
             data={parts}
             columns={columns}
             keyExtractor={(item) => item.id}
-            emptyMessage="No part items found. Click 'Add Part' to create one."
+            emptyMessage="ไม่พบข้อมูลอะไหล่ คลิก 'เพิ่มอะไหล่' เพื่อสร้างรายการ"
           />
         )}
       </div>
@@ -139,30 +140,30 @@ export default function PartsPage() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="Add Part"
+        title="เพิ่มอะไหล่"
       >
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {error && <div className="text-danger font-medium text-sm">{error}</div>}
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
-              label="Part Code *"
+              label="รหัสอะไหล่ *"
               name="partCode"
               required
               value={formData.partCode}
               onChange={handleInputChange}
             />
             <Input
-              label="Part Name *"
+              label="ชื่ออะไหล่ *"
               name="name"
               required
               value={formData.name}
               onChange={handleInputChange}
             />
           </div>
-          
+
           <Input
-            label="Description"
+            label="รายละเอียด"
             name="description"
             value={formData.description}
             onChange={handleInputChange}
@@ -170,36 +171,35 @@ export default function PartsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
-              label="Unit (e.g. pcs, box) *"
+              label="หน่วย (เช่น ชิ้น, กล่อง) *"
               name="unit"
               required
               value={formData.unit}
               onChange={handleInputChange}
             />
-            <Input
-              label="Price (฿)"
+            <NumericInput
+              label="ราคา (฿)"
               name="price"
-              type="number"
-              step="0.01"
+              allowDecimals={true}
               value={formData.price}
-              onChange={handleInputChange}
+              onChange={(val) => setFormData(prev => ({ ...prev, price: val }))}
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="Initial Quantity"
+            <NumericInput
+              label="จำนวน"
               name="quantity"
-              type="number"
+              allowDecimals={false}
               value={formData.quantity}
-              onChange={handleInputChange}
+              onChange={(val) => setFormData(prev => ({ ...prev, quantity: Number(val) }))}
             />
-            <Input
-              label="Min Quantity (Alert)"
+            <NumericInput
+              label="จำนวนขั้นต่ำ"
               name="minQuantity"
-              type="number"
+              allowDecimals={false}
               value={formData.minQuantity}
-              onChange={handleInputChange}
+              onChange={(val) => setFormData(prev => ({ ...prev, minQuantity: Number(val) }))}
             />
           </div>
 
@@ -209,10 +209,10 @@ export default function PartsPage() {
               variant="secondary"
               onClick={() => setIsModalOpen(false)}
             >
-              Cancel
+              ยกเลิก
             </Button>
             <Button type="submit" isLoading={isSubmitting}>
-              Save Part
+              บันทึกอะไหล่
             </Button>
           </div>
         </form>

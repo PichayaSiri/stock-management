@@ -15,11 +15,11 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { name, description } = body;
+    const { name, description, permissions } = body;
 
     const newRole = await db
       .insert(roles)
-      .values({ name, description })
+      .values({ name, description, permissions: permissions || {} })
       .returning();
 
     return NextResponse.json(newRole[0], { status: 201 });

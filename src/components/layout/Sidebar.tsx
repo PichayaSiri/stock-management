@@ -6,25 +6,44 @@ import { usePathname, useRouter } from "next/navigation";
 import ThemeToggle from "./ThemeToggle";
 
 const menuItems = [
-  { href: "/dashboard", label: "Dashboard", icon: "📊" },
-  { href: "/parts", label: "Part Items", icon: "⚙️" },
-  { href: "/requisitions", label: "Requisitions (เบิก)", icon: "📤" },
-  { href: "/receives", label: "Receives (รับเข้า)", icon: "📥" },
-  { href: "/returns", label: "Returns (คืน)", icon: "🔄" },
-  { href: "/adjustments", label: "Adjustments (ปรับปรุง)", icon: "⚖️" },
-  { href: "/vehicles", label: "Vehicles (รถ)", icon: "🚚" },
-  { href: "/employees", label: "Employees", icon: "👥" },
-  { href: "/roles", label: "Role Management", icon: "🔑" },
+  { id: "dashboard", href: "/dashboard", label: "แดชบอร์ด", icon: "📊" },
+  { id: "parts", href: "/parts", label: "รายการอะไหล่", icon: "⚙️" },
+  { id: "requisitions", href: "/requisitions", label: "รายการเบิก", icon: "📤" },
+  { id: "receives", href: "/receives", label: "รับเข้า", icon: "📥" },
+  { id: "returns", href: "/returns", label: "คืนของ", icon: "🔄" },
+  { id: "adjustments", href: "/adjustments", label: "ปรับปรุงสต็อก", icon: "⚖️" },
+  { id: "vehicles", href: "/vehicles", label: "จัดการรถ", icon: "🚚" },
+  { id: "employees", href: "/employees", label: "พนักงาน", icon: "👥" },
+  { id: "roles", href: "/roles", label: "จัดการสิทธิ์", icon: "🔑" },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
+  const [permissions, setPermissions] = useState<any>({});
+  const [user, setUser] = useState<any>(null);
   
   // Auto-hiding topbar state
   const [showMobileHeader, setShowMobileHeader] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
+
+  useEffect(() => {
+    // Fetch current user and permissions
+    const fetchUser = async () => {
+      try {
+        const res = await fetch("/api/auth/me");
+        if (res.ok) {
+          const data = await res.json();
+          setUser(data.user);
+          setPermissions(data.user?.permissions || {});
+        }
+      } catch (e) {
+        console.error("Failed to fetch user permissions");
+      }
+    };
+    fetchUser();
+  }, []);
 
   // Close sidebar on route change on mobile
   useEffect(() => {
@@ -48,8 +67,12 @@ export default function Sidebar() {
   }, [lastScrollY]);
 
   const handleLogout = async () => {
-    document.cookie = "auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    router.push("/login");
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.push("/login");
+    } catch (e) {
+      console.error("Logout failed", e);
+    }
   };
 
   return (
@@ -92,6 +115,10 @@ export default function Sidebar() {
 
         <nav className="flex-1 overflow-y-auto py-4 px-3 flex flex-col gap-1">
           {menuItems.map((item) => {
+            // Check if user has read permission for this menu (or if they are admin with no specific rules? Let's just check read)
+            const hasAccess = permissions[item.id]?.read === true;
+            if (!hasAccess && user?.role !== "admin") return null; // Always allow admin or if explicitly permitted
+
             const isActive = pathname.startsWith(item.href);
             return (
               <Link
@@ -112,10 +139,12 @@ export default function Sidebar() {
           
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <span className="w-9 h-9 rounded-full bg-primary-light text-primary-dark flex items-center justify-center font-bold shadow-sm">A</span>
+              <span className="w-9 h-9 rounded-full bg-primary-light text-primary-dark flex items-center justify-center font-bold shadow-sm">
+                {user?.firstName?.charAt(0) || "U"}
+              </span>
               <div className="flex flex-col">
-                <span className="text-sm font-semibold text-text leading-tight">Admin</span>
-                <span className="text-xs text-text-muted">System Admin</span>
+                <span className="text-sm font-semibold text-text leading-tight">{user ? `${user.firstName} ${user.lastName}` : "Loading..."}</span>
+                <span className="text-xs text-text-muted">{user?.role || "ผู้ใช้งาน"}</span>
               </div>
             </div>
             <button 

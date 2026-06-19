@@ -57,7 +57,7 @@ export default function EmployeesPage() {
 
       if (!res.ok) {
         const d = await res.json();
-        throw new Error(d.message || "Failed to create employee");
+        throw new Error(d.message || "สร้างบัญชีพนักงานไม่สำเร็จ");
       }
 
       await fetchData();
@@ -71,11 +71,11 @@ export default function EmployeesPage() {
   };
 
   const columns: ColumnDef<any>[] = [
-    { header: "Username", key: "username" },
-    { header: "First Name", key: "firstName" },
-    { header: "Last Name", key: "lastName" },
+    { header: "ชื่อผู้ใช้งาน", key: "username" },
+    { header: "ชื่อจริง", key: "firstName" },
+    { header: "นามสกุล", key: "lastName" },
     {
-      header: "Role",
+      header: "สิทธิ์การใช้งาน",
       key: "role",
       cell: (item) => <Badge variant="primary">{item.role?.name}</Badge>,
     },
@@ -84,27 +84,27 @@ export default function EmployeesPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col md:flex-row gap-4 md:justify-between md:items-center">
-        <h1 className="text-2xl font-semibold text-text">Employees (พนักงาน)</h1>
-        <Button onClick={() => setIsModalOpen(true)}>+ Add Employee</Button>
+        <h1 className="text-2xl font-semibold text-text">จัดการพนักงาน</h1>
+        <Button onClick={() => setIsModalOpen(true)}>+ เพิ่มพนักงาน</Button>
       </div>
 
       <div className="bg-surface rounded-xl shadow-sm p-6 border border-border">
-        {isLoading ? <p>Loading...</p> : <Table data={data} columns={columns} keyExtractor={(item) => item.id} />}
+        {isLoading ? <p>กำลังโหลด...</p> : <Table data={data} columns={columns} keyExtractor={(item) => item.id} />}
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Add Employee">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="เพิ่มพนักงาน">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {error && <div className="text-danger font-medium text-sm">{error}</div>}
           
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-            <Input label="Username *" required value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} />
-            <Input label="Password *" required type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} />
-            <Input label="First Name *" required value={formData.firstName} onChange={(e) => setFormData({ ...formData, firstName: e.target.value })} />
-            <Input label="Last Name *" required value={formData.lastName} onChange={(e) => setFormData({ ...formData, lastName: e.target.value })} />
+            <Input label="ชื่อผู้ใช้งาน *" required value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} />
+            <Input label="รหัสผ่าน *" required type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} />
+            <Input label="ชื่อจริง *" required value={formData.firstName} onChange={(e) => setFormData({ ...formData, firstName: e.target.value })} />
+            <Input label="นามสกุล *" required value={formData.lastName} onChange={(e) => setFormData({ ...formData, lastName: e.target.value })} />
           </div>
 
           <Select
-            label="Role *"
+            label="สิทธิ์การใช้งาน *"
             required
             value={formData.roleId}
             onChange={(e) => setFormData({ ...formData, roleId: e.target.value })}
@@ -112,8 +112,8 @@ export default function EmployeesPage() {
           />
 
           <div className="mt-4 flex flex-col md:flex-row gap-3 md:justify-end">
-            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-            <Button type="submit" isLoading={isSubmitting}>Save</Button>
+            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>ยกเลิก</Button>
+            <Button type="submit" isLoading={isSubmitting}>บันทึก</Button>
           </div>
         </form>
       </Modal>

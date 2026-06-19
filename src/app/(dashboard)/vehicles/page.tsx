@@ -51,7 +51,7 @@ export default function VehiclesPage() {
 
       if (!res.ok) {
         const d = await res.json();
-        throw new Error(d.message || "Failed to create vehicle");
+        throw new Error(d.message || "เพิ่มรถไม่สำเร็จ");
       }
 
       await fetchData();
@@ -65,11 +65,11 @@ export default function VehiclesPage() {
   };
 
   const columns: ColumnDef<any>[] = [
-    { header: "License Plate", key: "licensePlate" },
-    { header: "Brand", key: "brand" },
-    { header: "Model", key: "model" },
+    { header: "ทะเบียนรถ", key: "licensePlate" },
+    { header: "ยี่ห้อ", key: "brand" },
+    { header: "รุ่น", key: "model" },
     {
-      header: "Status",
+      header: "สถานะ",
       key: "status",
       cell: (item) => (
         <Badge variant={item.status === "active" ? "success" : item.status === "maintenance" ? "warning" : "default"}>
@@ -82,52 +82,52 @@ export default function VehiclesPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col md:flex-row gap-4 md:justify-between md:items-center">
-        <h1 className="text-2xl font-semibold text-text">Vehicles (รถ)</h1>
-        <Button onClick={() => setIsModalOpen(true)}>+ Add Vehicle</Button>
+        <h1 className="text-2xl font-semibold text-text">จัดการรถ</h1>
+        <Button onClick={() => setIsModalOpen(true)}>+ เพิ่มรถ</Button>
       </div>
 
       <div className="bg-surface rounded-xl shadow-sm p-6 border border-border">
         {isLoading ? (
-          <p>Loading...</p>
+          <p>กำลังโหลด...</p>
         ) : (
-          <Table data={data} columns={columns} keyExtractor={(item) => item.id} emptyMessage="No vehicles found." />
+          <Table data={data} columns={columns} keyExtractor={(item) => item.id} emptyMessage="ไม่พบข้อมูลรถ" />
         )}
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Add Vehicle">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="เพิ่มรถ">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {error && <div className="text-danger font-medium text-sm">{error}</div>}
           
           <Input
-            label="License Plate *"
+            label="ทะเบียนรถ *"
             required
             value={formData.licensePlate}
             onChange={(e) => setFormData({ ...formData, licensePlate: e.target.value })}
           />
           <Input
-            label="Brand"
+            label="ยี่ห้อ"
             value={formData.brand}
             onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
           />
           <Input
-            label="Model"
+            label="รุ่น"
             value={formData.model}
             onChange={(e) => setFormData({ ...formData, model: e.target.value })}
           />
           <Select
-            label="Status"
+            label="สถานะ"
             value={formData.status}
             onChange={(e) => setFormData({ ...formData, status: e.target.value })}
             options={[
-              { value: "active", label: "Active" },
-              { value: "maintenance", label: "Maintenance" },
-              { value: "retired", label: "Retired" },
+              { value: "active", label: "ใช้งานปกติ" },
+              { value: "maintenance", label: "ซ่อมบำรุง" },
+              { value: "retired", label: "ปลดระวาง" },
             ]}
           />
 
           <div className="mt-4 flex flex-col md:flex-row gap-3 md:justify-end">
-            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-            <Button type="submit" isLoading={isSubmitting}>Save</Button>
+            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>ยกเลิก</Button>
+            <Button type="submit" isLoading={isSubmitting}>บันทึก</Button>
           </div>
         </form>
       </Modal>

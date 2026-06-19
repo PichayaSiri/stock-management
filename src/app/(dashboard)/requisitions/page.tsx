@@ -78,40 +78,40 @@ export default function RequisitionsPage() {
         });
         setReqItems([{ partItemId: "", quantity: 1 }]);
       } else {
-        setError("Error creating requisition");
+        setError("สร้างรายการเบิกไม่สำเร็จ");
       }
     } catch (err) {
       console.error(err);
-      setError("An unexpected error occurred");
+      setError("เกิดข้อผิดพลาดที่ไม่คาดคิด");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const columns: ColumnDef<any>[] = [
-    { header: "Doc No", key: "documentNo" },
+    { header: "เลขที่เอกสาร", key: "documentNo" },
     {
-      header: "Date",
+      header: "วันที่",
       key: "requisitionDate",
       cell: (item) => format(new Date(item.requisitionDate), "dd/MM/yyyy HH:mm")
     },
     {
-      header: "Requester",
+      header: "ผู้เบิก",
       key: "requester",
       cell: (item) => `${item.requester?.firstName || ""} ${item.requester?.lastName || ""}`
     },
     {
-      header: "Vehicle",
+      header: "รถที่นำไปใช้",
       key: "vehicle",
       cell: (item) => item.vehicle ? item.vehicle.licensePlate : "-"
     },
     {
-      header: "Items",
+      header: "รายการ",
       key: "items",
-      cell: (item) => `${item.items?.length || 0} items`
+      cell: (item) => `${item.items?.length || 0} รายการ`
     },
     {
-      header: "Status",
+      header: "สถานะ",
       key: "status",
       cell: (item) => (
         <Badge variant={item.status === "approved" ? "success" : item.status === "rejected" ? "danger" : "warning"}>
@@ -124,30 +124,30 @@ export default function RequisitionsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col md:flex-row gap-4 md:justify-between md:items-center">
-        <h1 className="text-2xl font-semibold text-text">Requisitions</h1>
-        <Button onClick={() => setIsModalOpen(true)}>+ Create Requisition</Button>
+        <h1 className="text-2xl font-semibold text-text">รายการเบิกอะไหล่</h1>
+        <Button onClick={() => setIsModalOpen(true)}>+ สร้างรายการเบิก</Button>
       </div>
 
       <div className="bg-surface rounded-xl shadow-sm p-6 border border-border">
         {isLoading ? (
-          <p>Loading...</p>
+          <p>กำลังโหลด...</p>
         ) : (
           <Table data={data} columns={columns} keyExtractor={(item) => item.id} />
         )}
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Create Requisition">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="สร้างรายการเบิก">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {error && <div className="text-danger font-medium text-sm">{error}</div>}
           <div className="flex flex-col md:grid md:grid-cols-2 gap-4">
             <Input
-              label="Document No *"
+              label="เลขที่เอกสาร *"
               required
               value={formData.documentNo}
               onChange={(e) => setFormData({ ...formData, documentNo: e.target.value })}
             />
             <Select
-              label="Requester *"
+              label="ผู้เบิก *"
               required
               value={formData.requesterId}
               onChange={(e) => setFormData({ ...formData, requesterId: e.target.value })}
@@ -156,14 +156,14 @@ export default function RequisitionsPage() {
           </div>
 
           <Select
-            label="Vehicle"
+            label="รถที่นำไปใช้"
             value={formData.vehicleId}
             onChange={(e) => setFormData({ ...formData, vehicleId: e.target.value })}
             options={vehicles.map((v) => ({ value: v.id, label: v.licensePlate }))}
           />
 
           <div className="flex flex-col gap-3 mt-2 border border-border rounded-lg p-4 bg-gray-50/30">
-            <h3>Items to Request</h3>
+            <h3>รายการอะไหล่ที่เบิก</h3>
             {reqItems.map((item, index) => (
               <div key={index} className="flex flex-col md:flex-row gap-3 items-end">
                 <Select
@@ -197,19 +197,19 @@ export default function RequisitionsPage() {
               </div>
             ))}
             <Button type="button" variant="secondary" onClick={() => setReqItems([...reqItems, { partItemId: "", quantity: 1 }])}>
-              + Add Item
+              + เพิ่มรายการ
             </Button>
           </div>
 
           <Input
-            label="Remarks"
+            label="หมายเหตุ"
             value={formData.remarks}
             onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
           />
 
           <div className="mt-4 flex flex-col md:flex-row gap-3 md:justify-end">
-            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-            <Button type="submit" isLoading={isSubmitting}>Submit</Button>
+            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>ยกเลิก</Button>
+            <Button type="submit" isLoading={isSubmitting}>บันทึก</Button>
           </div>
         </form>
       </Modal>

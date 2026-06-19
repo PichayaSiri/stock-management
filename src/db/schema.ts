@@ -6,6 +6,7 @@ import {
   timestamp,
   text,
   decimal,
+  jsonb,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
@@ -14,6 +15,7 @@ export const roles = pgTable("roles", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 50 }).notNull().unique(), // e.g., 'admin', 'manager', 'stock_officer', 'driver'
   description: text("description"),
+  permissions: jsonb("permissions").default({}),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

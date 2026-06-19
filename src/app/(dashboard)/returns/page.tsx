@@ -69,53 +69,52 @@ export default function ReturnsPage() {
         setIsModalOpen(false);
         setFormData({ documentNo: `RET-${Date.now()}`, returnerId: "", receiverId: "", requisitionId: "", remarks: "" });
         setRetItems([{ partItemId: "", quantity: 1 }]);
-      } else {
-        setError("Error creating return document");
+        setError("สร้างรายการคืนไม่สำเร็จ");
       }
     } catch (err) {
-      setError("An unexpected error occurred");
+      setError("เกิดข้อผิดพลาดที่ไม่คาดคิด");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const columns: ColumnDef<any>[] = [
-    { header: "Doc No", key: "documentNo" },
+    { header: "เลขที่เอกสาร", key: "documentNo" },
     { 
-      header: "Date", 
+      header: "วันที่", 
       key: "returnDate",
       cell: (item) => format(new Date(item.returnDate), "dd/MM/yyyy HH:mm")
     },
     { 
-      header: "Returner", 
+      header: "ผู้คืน", 
       key: "returner",
       cell: (item) => `${item.returner?.firstName || ""} ${item.returner?.lastName || ""}`
     },
     { 
-      header: "Items", 
+      header: "รายการ", 
       key: "items",
-      cell: (item) => `${item.items?.length || 0} items`
+      cell: (item) => `${item.items?.length || 0} รายการ`
     },
   ];
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col md:flex-row gap-4 md:justify-between md:items-center">
-        <h1 className="text-2xl font-semibold text-text">Returns Management</h1>
-        <Button onClick={() => setIsModalOpen(true)}>+ Add Return</Button>
+        <h1 className="text-2xl font-semibold text-text">จัดการรายการคืน</h1>
+        <Button onClick={() => setIsModalOpen(true)}>+ เพิ่มรายการคืน</Button>
       </div>
 
       <div className="bg-surface rounded-xl shadow-sm p-6 border border-border">
-        {isLoading ? <p>Loading...</p> : <Table data={data} columns={columns} keyExtractor={(item) => item.id} />}
+        {isLoading ? <p>กำลังโหลด...</p> : <Table data={data} columns={columns} keyExtractor={(item) => item.id} />}
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Process Return">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="ดำเนินการคืน">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {error && <div className="text-danger font-medium text-sm">{error}</div>}
           <div className="flex flex-col md:grid md:grid-cols-2 gap-4">
-            <Input label="Document No *" required value={formData.documentNo} onChange={(e) => setFormData({ ...formData, documentNo: e.target.value })} />
+            <Input label="เลขที่เอกสาร *" required value={formData.documentNo} onChange={(e) => setFormData({ ...formData, documentNo: e.target.value })} />
             <Select
-              label="Returner *"
+              label="ผู้คืน *"
               required
               value={formData.returnerId}
               onChange={(e) => setFormData({ ...formData, returnerId: e.target.value })}
@@ -125,17 +124,17 @@ export default function ReturnsPage() {
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
             <Select
-              label="Receiver *"
+              label="ผู้รับคืน *"
               required
               value={formData.receiverId}
               onChange={(e) => setFormData({ ...formData, receiverId: e.target.value })}
               options={employees.map((e) => ({ value: e.id, label: `${e.firstName} ${e.lastName}` }))}
             />
-            <Input label="Requisition ID (Optional)" value={formData.requisitionId} onChange={(e) => setFormData({ ...formData, requisitionId: e.target.value })} />
+            <Input label="รหัสใบเบิก (ไม่บังคับ)" value={formData.requisitionId} onChange={(e) => setFormData({ ...formData, requisitionId: e.target.value })} />
           </div>
 
           <div style={{ padding: "16px", backgroundColor: "var(--color-background)", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", display: "flex", flexDirection: "column", gap: "12px" }}>
-            <h3>Items to Return</h3>
+            <h3>รายการอะไหล่ที่คืน</h3>
             {retItems.map((item, index) => (
               <div key={index} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <div style={{ flex: 1 }}>
@@ -152,7 +151,7 @@ export default function ReturnsPage() {
                 </div>
                 <Input
                   type="number"
-                  placeholder="Qty"
+                  placeholder="จำนวน"
                   required
                   min="1"
                   value={item.quantity}
@@ -166,14 +165,14 @@ export default function ReturnsPage() {
                 <Button type="button" variant="danger" onClick={() => setRetItems(retItems.filter((_, i) => i !== index))}>X</Button>
               </div>
             ))}
-            <Button type="button" variant="secondary" onClick={() => setRetItems([...retItems, { partItemId: "", quantity: 1 }])}>+ Add Item</Button>
+            <Button type="button" variant="secondary" onClick={() => setRetItems([...retItems, { partItemId: "", quantity: 1 }])}>+ เพิ่มรายการ</Button>
           </div>
 
-          <Input label="Remarks" value={formData.remarks} onChange={(e) => setFormData({ ...formData, remarks: e.target.value })} />
+          <Input label="หมายเหตุ" value={formData.remarks} onChange={(e) => setFormData({ ...formData, remarks: e.target.value })} />
 
           <div className="mt-4 flex flex-col md:flex-row gap-3 md:justify-end">
-            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-            <Button type="submit" isLoading={isSubmitting}>Save</Button>
+            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>ยกเลิก</Button>
+            <Button type="submit" isLoading={isSubmitting}>บันทึก</Button>
           </div>
         </form>
       </Modal>
