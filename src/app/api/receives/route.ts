@@ -1,18 +1,77 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { receives, receiveItems, partItems } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { desc, asc, eq, ilike, and, sql } from "drizzle-orm";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const { searchParams } = new URL(request.url);
+    const page = parseInt(searchParams.get("page") || "1");
+    const limit = parseInt(searchParams.get("limit") || "10");
+    const sortBy = searchParams.get("sortBy") || "createdAt";
+    const sortOrder = searchParams.get("sortOrder") || "desc";
+    const globalSearch = searchParams.get("search") || "";
+
+    const conditions = [];
+
+    if (globalSearch) {
+      conditions.push(
+        sql`(${receives.documentNo} ILIKE ${`%${globalSearch}%`} OR ${receives.supplierName} ILIKE ${`%${globalSearch}%`} OR ${receives.poNumber} ILIKE ${`%${globalSearch}%`})`
+      );
+    }
+
+    for (const [key, value] of searchParams.entries()) {
+      if (key.startsWith("filter_") && value) {
+        const columnKey = key.replace("filter_", "");
+        if (receives[columnKey as keyof typeof receives]) {
+          conditions.push(ilike(receives[columnKey as keyof typeof receives] as any, `%${value}%`));
+        }
+      }
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    let orderByClause = [desc(receives.createdAt)];
+    if (sortBy && receives[sortBy as keyof typeof receives]) {
+      orderByClause = sortOrder === "asc" 
+        ? [asc(receives[sortBy as keyof typeof receives] as any)]
+        : [desc(receives[sortBy as keyof typeof receives] as any)];
+    }
+
+    const countResult = await db.select({ count: sql<number>`count(*)::int` }).from(receives).where(whereClause);
+    const totalFiltered = countResult[0].count;
+
     const data = await db.query.receives.findMany({
+      where: whereClause,
       with: {
         receiver: true,
         items: { with: { partItem: true } },
       },
-      orderBy: [desc(receives.createdAt)],
+      orderBy: orderByClause,
+      limit,
+      offset: (page - 1) * limit,
     });
-    return NextResponse.json(data);
+
+    const statsResult = await db.execute(sql`
+      SELECT 
+        (SELECT COUNT(*) FROM receives)::int as "totalReceives",
+        COALESCE((SELECT SUM(quantity) FROM receive_items), 0)::int as "totalItemsReceived"
+    `);
+    const stats = statsResult.rows[0] as any || { totalReceives: 0, totalItemsReceived: 0 };
+
+    return NextResponse.json({
+      data,
+      meta: {
+        total: totalFiltered,
+        page,
+        limit,
+        totalPages: Math.ceil(totalFiltered / limit),
+        stats: {
+          totalReceives: Number(stats.totalReceives),
+          totalItemsReceived: Number(stats.totalItemsReceived)
+        }
+      }
+    });
   } catch (error) {
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
   }

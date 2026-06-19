@@ -27,11 +27,11 @@ export default function Combobox({
   id,
 }: ComboboxProps) {
   const comboboxId = id || (label ? label.toLowerCase().replace(/\s+/g, "-") : undefined);
-  
+
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const wrapperRef = useRef<HTMLDivElement>(null);
-  
+
   const selectedOption = options.find((opt) => opt.value === value);
 
   // Close when clicking outside
@@ -58,7 +58,7 @@ export default function Combobox({
   return (
     <div ref={wrapperRef} className={`relative flex flex-col gap-1.5 ${className}`}>
       {label && <label htmlFor={comboboxId} className="text-[0.875rem] font-medium text-text">{label}</label>}
-      <div 
+      <div
         className="relative"
         onClick={() => setIsOpen(!isOpen)}
       >
@@ -76,19 +76,19 @@ export default function Combobox({
           }}
         >
           <span className="truncate flex-1">
-             {isOpen ? (
-               <input
-                 type="text"
-                 className="w-full bg-transparent outline-none text-text placeholder-gray-400"
-                 placeholder="Search..."
-                 value={searchTerm}
-                 onChange={(e) => setSearchTerm(e.target.value)}
-                 onClick={(e) => e.stopPropagation()}
-                 autoFocus
-               />
-             ) : (
-               selectedOption ? selectedOption.label : placeholder
-             )}
+            {isOpen ? (
+              <input
+                type="text"
+                className="w-full bg-transparent outline-none text-text placeholder-gray-400"
+                placeholder="Search..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                onClick={(e) => e.stopPropagation()}
+                autoFocus
+              />
+            ) : (
+              selectedOption ? selectedOption.label : placeholder
+            )}
           </span>
           <svg
             className={`w-4 h-4 ml-2 flex-shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
@@ -100,7 +100,7 @@ export default function Combobox({
           </svg>
         </div>
       </div>
-      
+
       {isOpen && (
         <div className="absolute top-full left-0 right-0 mt-1 z-50 bg-surface border border-border rounded-md shadow-lg max-h-60 overflow-y-auto">
           {filteredOptions.length === 0 ? (

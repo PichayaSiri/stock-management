@@ -7,67 +7,86 @@ import {
   text,
   decimal,
   jsonb,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 
 // --- Roles ---
 export const roles = pgTable("roles", {
   id: serial("id").primaryKey(),
-  name: varchar("name", { length: 50 }).notNull().unique(), // e.g., 'admin', 'manager', 'stock_officer', 'driver'
+  name: varchar("name", { length: 50 }).notNull(), // e.g., 'admin', 'manager', 'stock_officer', 'driver'
   description: text("description"),
   permissions: jsonb("permissions").default({}),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+  deletedAt: timestamp("deleted_at"),
+}, (table) => ({
+  uniqueActiveRoleName: uniqueIndex("unique_active_role_name").on(table.name).where(sql`"deleted_at" IS NULL`),
+}));
 
 // --- Employees ---
 export const employees = pgTable("employees", {
   id: serial("id").primaryKey(),
-  username: varchar("username", { length: 50 }).notNull().unique(),
+  username: varchar("username", { length: 50 }).notNull(),
   passwordHash: varchar("password_hash", { length: 255 }).notNull(),
   firstName: varchar("first_name", { length: 100 }).notNull(),
   lastName: varchar("last_name", { length: 100 }).notNull(),
   roleId: integer("role_id").references(() => roles.id).notNull(),
+  imageUrl: text("image_url"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+  deletedAt: timestamp("deleted_at"),
+}, (table) => ({
+  uniqueActiveUsername: uniqueIndex("unique_active_username").on(table.username).where(sql`"deleted_at" IS NULL`),
+}));
 
 // --- Vehicles ---
 export const vehicles = pgTable("vehicles", {
   id: serial("id").primaryKey(),
-  licensePlate: varchar("license_plate", { length: 50 }).notNull().unique(),
+  licensePlate: varchar("license_plate", { length: 50 }).notNull(),
   brand: varchar("brand", { length: 100 }),
   model: varchar("model", { length: 100 }),
   status: varchar("status", { length: 50 }).default("active"), // active, maintenance, retired
+  imageUrl: text("image_url"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+  deletedAt: timestamp("deleted_at"),
+}, (table) => ({
+  uniqueActiveLicensePlate: uniqueIndex("unique_active_license_plate").on(table.licensePlate).where(sql`"deleted_at" IS NULL`),
+}));
 
 // --- Part Items ---
 export const partItems = pgTable("part_items", {
   id: serial("id").primaryKey(),
-  partCode: varchar("part_code", { length: 100 }).notNull().unique(),
+  partCode: varchar("part_code", { length: 100 }).notNull(),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
   unit: varchar("unit", { length: 50 }).notNull(), // e.g., 'pcs', 'liters', 'sets'
   quantity: integer("quantity").notNull().default(0),
   minQuantity: integer("min_quantity").notNull().default(0), // for low stock alerts
   price: decimal("price", { precision: 10, scale: 2 }).default("0"),
+  imageUrl: text("image_url"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+  deletedAt: timestamp("deleted_at"),
+}, (table) => ({
+  uniqueActivePartCode: uniqueIndex("unique_active_part_code").on(table.partCode).where(sql`"deleted_at" IS NULL`),
+}));
 
 // --- Receives (รับอะไหล่เข้า) ---
 export const receives = pgTable("receives", {
   id: serial("id").primaryKey(),
-  documentNo: varchar("document_no", { length: 100 }).notNull().unique(),
+  documentNo: varchar("document_no", { length: 100 }).notNull(),
   receiveDate: timestamp("receive_date").defaultNow().notNull(),
   supplierName: varchar("supplier_name", { length: 255 }),
   poNumber: varchar("po_number", { length: 100 }),
   receiverId: integer("receiver_id").references(() => employees.id).notNull(),
   remarks: text("remarks"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+  deletedAt: timestamp("deleted_at"),
+}, (table) => ({
+  uniqueActiveReceiveDoc: uniqueIndex("unique_active_receive_doc").on(table.documentNo).where(sql`"deleted_at" IS NULL`),
+}));
 
 export const receiveItems = pgTable("receive_items", {
   id: serial("id").primaryKey(),
@@ -75,12 +94,13 @@ export const receiveItems = pgTable("receive_items", {
   partItemId: integer("part_item_id").references(() => partItems.id).notNull(),
   quantity: integer("quantity").notNull(),
   unitPrice: decimal("unit_price", { precision: 10, scale: 2 }),
+  deletedAt: timestamp("deleted_at"),
 });
 
 // --- Requisitions (เบิกอะไหล่) ---
 export const requisitions = pgTable("requisitions", {
   id: serial("id").primaryKey(),
-  documentNo: varchar("document_no", { length: 100 }).notNull().unique(),
+  documentNo: varchar("document_no", { length: 100 }).notNull(),
   requisitionDate: timestamp("requisition_date").defaultNow().notNull(),
   vehicleId: integer("vehicle_id").references(() => vehicles.id), // อาจจะเบิกเพื่อรถคันไหน
   requesterId: integer("requester_id").references(() => employees.id).notNull(), // คนเบิก
@@ -89,26 +109,33 @@ export const requisitions = pgTable("requisitions", {
   remarks: text("remarks"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+  deletedAt: timestamp("deleted_at"),
+}, (table) => ({
+  uniqueActiveReqDoc: uniqueIndex("unique_active_req_doc").on(table.documentNo).where(sql`"deleted_at" IS NULL`),
+}));
 
 export const requisitionItems = pgTable("requisition_items", {
   id: serial("id").primaryKey(),
   requisitionId: integer("requisition_id").references(() => requisitions.id).notNull(),
   partItemId: integer("part_item_id").references(() => partItems.id).notNull(),
   quantity: integer("quantity").notNull(),
+  deletedAt: timestamp("deleted_at"),
 });
 
 // --- Returns (คืนอะไหล่) ---
 export const returns = pgTable("returns", {
   id: serial("id").primaryKey(),
-  documentNo: varchar("document_no", { length: 100 }).notNull().unique(),
+  documentNo: varchar("document_no", { length: 100 }).notNull(),
   returnDate: timestamp("return_date").defaultNow().notNull(),
   requisitionId: integer("requisition_id").references(() => requisitions.id), // อ้างอิงใบเบิก
   returnerId: integer("returner_id").references(() => employees.id).notNull(),
   receiverId: integer("receiver_id").references(() => employees.id).notNull(),
   remarks: text("remarks"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+  deletedAt: timestamp("deleted_at"),
+}, (table) => ({
+  uniqueActiveReturnDoc: uniqueIndex("unique_active_return_doc").on(table.documentNo).where(sql`"deleted_at" IS NULL`),
+}));
 
 export const returnItems = pgTable("return_items", {
   id: serial("id").primaryKey(),
@@ -116,12 +143,13 @@ export const returnItems = pgTable("return_items", {
   partItemId: integer("part_item_id").references(() => partItems.id).notNull(),
   quantity: integer("quantity").notNull(),
   condition: varchar("condition", { length: 50 }).default("good"), // good, damaged
+  deletedAt: timestamp("deleted_at"),
 });
 
 // --- Adjustments (ปรับปรุงสต็อค) ---
 export const adjustments = pgTable("adjustments", {
   id: serial("id").primaryKey(),
-  documentNo: varchar("document_no", { length: 100 }).notNull().unique(),
+  documentNo: varchar("document_no", { length: 100 }).notNull(),
   adjustmentDate: timestamp("adjustment_date").defaultNow().notNull(),
   adjusterId: integer("adjuster_id").references(() => employees.id).notNull(),
   partItemId: integer("part_item_id").references(() => partItems.id).notNull(),
@@ -129,7 +157,10 @@ export const adjustments = pgTable("adjustments", {
   newQuantity: integer("new_quantity").notNull(),
   reason: text("reason"), // e.g., 'stock take', 'damaged', 'lost'
   createdAt: timestamp("created_at").defaultNow(),
-});
+  deletedAt: timestamp("deleted_at"),
+}, (table) => ({
+  uniqueActiveAdjDoc: uniqueIndex("unique_active_adj_doc").on(table.documentNo).where(sql`"deleted_at" IS NULL`),
+}));
 
 // --- Relations ---
 

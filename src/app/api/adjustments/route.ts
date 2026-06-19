@@ -1,15 +1,74 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { adjustments, partItems } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { desc, asc, eq, ilike, and, sql } from "drizzle-orm";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const { searchParams } = new URL(request.url);
+    const page = parseInt(searchParams.get("page") || "1");
+    const limit = parseInt(searchParams.get("limit") || "10");
+    const sortBy = searchParams.get("sortBy") || "createdAt";
+    const sortOrder = searchParams.get("sortOrder") || "desc";
+    const globalSearch = searchParams.get("search") || "";
+
+    const conditions = [];
+
+    if (globalSearch) {
+      conditions.push(
+        sql`(${adjustments.documentNo} ILIKE ${`%${globalSearch}%`} OR ${adjustments.reason} ILIKE ${`%${globalSearch}%`})`
+      );
+    }
+
+    for (const [key, value] of searchParams.entries()) {
+      if (key.startsWith("filter_") && value) {
+        const columnKey = key.replace("filter_", "");
+        if (adjustments[columnKey as keyof typeof adjustments]) {
+          conditions.push(ilike(adjustments[columnKey as keyof typeof adjustments] as any, `%${value}%`));
+        }
+      }
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    let orderByClause = [desc(adjustments.createdAt)];
+    if (sortBy && adjustments[sortBy as keyof typeof adjustments]) {
+      orderByClause = sortOrder === "asc" 
+        ? [asc(adjustments[sortBy as keyof typeof adjustments] as any)]
+        : [desc(adjustments[sortBy as keyof typeof adjustments] as any)];
+    }
+
+    const countResult = await db.select({ count: sql<number>`count(*)::int` }).from(adjustments).where(whereClause);
+    const totalFiltered = countResult[0].count;
+
     const data = await db.query.adjustments.findMany({
+      where: whereClause,
       with: { adjuster: true, partItem: true },
-      orderBy: [desc(adjustments.createdAt)],
+      orderBy: orderByClause,
+      limit,
+      offset: (page - 1) * limit,
     });
-    return NextResponse.json(data);
+
+    const statsResult = await db.execute(sql`
+      SELECT 
+        (SELECT COUNT(*) FROM adjustments)::int as "totalAdjustments",
+        (SELECT COUNT(*) FROM adjustments WHERE adjustment_date >= NOW() - INTERVAL '7 days')::int as "recentAdjustments"
+    `);
+    const stats = statsResult.rows[0] as any || { totalAdjustments: 0, recentAdjustments: 0 };
+
+    return NextResponse.json({
+      data,
+      meta: {
+        total: totalFiltered,
+        page,
+        limit,
+        totalPages: Math.ceil(totalFiltered / limit),
+        stats: {
+          totalAdjustments: Number(stats.totalAdjustments),
+          recentAdjustments: Number(stats.recentAdjustments)
+        }
+      }
+    });
   } catch (error) {
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
   }

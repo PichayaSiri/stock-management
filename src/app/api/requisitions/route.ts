@@ -1,11 +1,48 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { requisitions, requisitionItems, partItems } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { desc, asc, eq, ilike, and, sql } from "drizzle-orm";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const { searchParams } = new URL(request.url);
+    const page = parseInt(searchParams.get("page") || "1");
+    const limit = parseInt(searchParams.get("limit") || "10");
+    const sortBy = searchParams.get("sortBy") || "createdAt";
+    const sortOrder = searchParams.get("sortOrder") || "desc";
+    const globalSearch = searchParams.get("search") || "";
+
+    const conditions = [];
+
+    if (globalSearch) {
+      conditions.push(
+        sql`(${requisitions.documentNo} ILIKE ${`%${globalSearch}%`} OR ${requisitions.status} ILIKE ${`%${globalSearch}%`})`
+      );
+    }
+
+    for (const [key, value] of searchParams.entries()) {
+      if (key.startsWith("filter_") && value) {
+        const columnKey = key.replace("filter_", "");
+        if (requisitions[columnKey as keyof typeof requisitions]) {
+          conditions.push(ilike(requisitions[columnKey as keyof typeof requisitions] as any, `%${value}%`));
+        }
+      }
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    let orderByClause = [desc(requisitions.createdAt)];
+    if (sortBy && requisitions[sortBy as keyof typeof requisitions]) {
+      orderByClause = sortOrder === "asc" 
+        ? [asc(requisitions[sortBy as keyof typeof requisitions] as any)]
+        : [desc(requisitions[sortBy as keyof typeof requisitions] as any)];
+    }
+
+    const countResult = await db.select({ count: sql<number>`count(*)::int` }).from(requisitions).where(whereClause);
+    const totalFiltered = countResult[0].count;
+
     const data = await db.query.requisitions.findMany({
+      where: whereClause,
       with: {
         requester: true,
         vehicle: true,
@@ -15,9 +52,31 @@ export async function GET() {
           },
         },
       },
-      orderBy: [desc(requisitions.createdAt)],
+      orderBy: orderByClause,
+      limit,
+      offset: (page - 1) * limit,
     });
-    return NextResponse.json(data);
+
+    const statsResult = await db.execute(sql`
+      SELECT 
+        (SELECT COUNT(*) FROM requisitions)::int as "totalRequisitions",
+        (SELECT COUNT(*) FROM requisitions WHERE status = 'pending')::int as "pendingRequisitions"
+    `);
+    const stats = statsResult.rows[0] as any || { totalRequisitions: 0, pendingRequisitions: 0 };
+
+    return NextResponse.json({
+      data,
+      meta: {
+        total: totalFiltered,
+        page,
+        limit,
+        totalPages: Math.ceil(totalFiltered / limit),
+        stats: {
+          totalRequisitions: Number(stats.totalRequisitions),
+          pendingRequisitions: Number(stats.pendingRequisitions)
+        }
+      }
+    });
   } catch (error) {
     console.error("Error fetching requisitions:", error);
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
