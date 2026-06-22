@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 ## Architecture
 ### Web App Architecture
 - Separate UI components, business logic, and data fetching into distinct layers.

@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 ## Next.js
 - Type page props with `{ params: Promise<{ slug: string }>, searchParams: Promise<Record<string, string>> }` — params are async in App Router.
 - Use `Metadata` and `generateMetadata({ params }: Props): Promise<Metadata>` from `next` for typed SEO metadata.

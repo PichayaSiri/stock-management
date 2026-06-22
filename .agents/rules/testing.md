@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 ## Testing
 ### Jest
 - Use `describe` blocks to group tests by unit (e.g., controller or function) and `it` for individual cases.

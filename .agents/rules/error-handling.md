@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 ## Error Handling
 ### Try/Catch
 - Use try/catch blocks for error handling. Catch specific error types, not generic exceptions.

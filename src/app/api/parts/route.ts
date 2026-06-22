@@ -1,10 +1,16 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { partItems } from "@/db/schema";
 import { desc, asc, ilike, and, sql, eq, or, isNull } from "drizzle-orm";
+import { getSession } from "@/lib/auth";
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     
     // If no pagination params are provided, maybe return all for dashboard? 
@@ -28,11 +34,12 @@ export async function GET(request: Request) {
       );
     }
 
+    const allowedFilters = ["partCode", "name", "unit", "status"];
     // Column specific filters
     for (const [key, value] of searchParams.entries()) {
       if (key.startsWith("filter_") && value) {
         const columnKey = key.replace("filter_", "");
-        if (partItems[columnKey as keyof typeof partItems]) {
+        if (allowedFilters.includes(columnKey) && partItems[columnKey as keyof typeof partItems]) {
           conditions.push(ilike(partItems[columnKey as keyof typeof partItems] as any, `%${value}%`));
         }
       }
@@ -88,7 +95,7 @@ export async function GET(request: Request) {
         }
       }
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Error fetching parts:", error);
     return NextResponse.json(
       { message: "Internal Server Error" },
@@ -97,8 +104,13 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
     const body = await request.json();
     const { partCode, name, description, unit, quantity, minQuantity, price, imageUrl } = body;
 
@@ -124,9 +136,9 @@ export async function POST(request: Request) {
       .returning();
 
     return NextResponse.json(newPart[0], { status: 201 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error creating part:", error);
-    if (error.code === "23505") { // unique violation in pg
+    if (error instanceof Error && 'code' in error && (error as any).code === "23505") { // unique violation in pg
       return NextResponse.json(
         { message: "Part code already exists" },
         { status: 409 }
@@ -139,8 +151,13 @@ export async function POST(request: Request) {
   }
 }
 
-export async function PUT(request: Request) {
+export async function PUT(request: NextRequest): Promise<NextResponse> {
   try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
     const body = await request.json();
     const { id, partCode, name, description, unit, quantity, minQuantity, price, imageUrl } = body;
 
@@ -176,9 +193,9 @@ export async function PUT(request: Request) {
     }
 
     return NextResponse.json(updatedPart[0], { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error updating part:", error);
-    if (error.code === "23505") { // unique violation in pg
+    if (error instanceof Error && 'code' in error && (error as any).code === "23505") { // unique violation in pg
       return NextResponse.json(
         { message: "Part code already exists" },
         { status: 409 }
@@ -191,8 +208,13 @@ export async function PUT(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
+export async function DELETE(request: NextRequest): Promise<NextResponse> {
   try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
 
@@ -203,7 +225,8 @@ export async function DELETE(request: Request) {
     await db.update(partItems).set({ deletedAt: new Date() }).where(eq(partItems.id, Number(id)));
 
     return NextResponse.json({ message: "Success" }, { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    console.error("Error deleting part:", error);
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
   }
 }

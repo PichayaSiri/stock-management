@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 ## Styling
 ### Tailwind CSS
 - Use `@apply` in component CSS only as a last resort — prefer utility classes in templates.

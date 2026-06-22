@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 ## Linting & Formatting
 ### ESLint
 - Use ESLint flat config (`eslint.config.js`). Extend recommended configs for your framework.

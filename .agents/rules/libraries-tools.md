@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 ## Libraries & Tools
 ### Drizzle ORM
 - Define schema in TypeScript with Drizzle's table builders. Infer types with `typeof table.$inferSelect`.

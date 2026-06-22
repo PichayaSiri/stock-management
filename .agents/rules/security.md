@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 ## Security
 ### Security Guidelines
 - Validate and sanitize all user inputs from external sources.

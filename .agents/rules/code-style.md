@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 ## Code Style & Structure
 ### TypeScript Defaults
 - Use TypeScript strict mode with `strict: true` in `tsconfig.json` — enables `strictNullChecks`, `noImplicitAny`, and other safety checks.

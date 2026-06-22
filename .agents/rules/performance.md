@@ -1,3 +1,7 @@
+---
+trigger: always_on
+---
+
 ## Performance
 ### Performance Guidelines
 - Profile before optimizing — measure, don't guess. Premature optimization wastes time and adds complexity.
