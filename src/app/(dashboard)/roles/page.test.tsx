@@ -43,11 +43,11 @@ describe('RolesPage', () => {
 
     renderWithSWR(<RolesPage />)
 
-    await waitFor(() => screen.getByText('จัดการสิทธิ์การใช้งาน'))
+    await waitFor(() => screen.getByText('จัดการสิทธิ์ผู้ใช้งาน'))
 
     const addButton = screen.getByRole('button', { name: /\+ เพิ่มสิทธิ์/i })
     fireEvent.click(addButton)
 
-    expect(screen.getByRole('heading', { name: 'เพิ่มสิทธิ์การใช้งาน' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'เพิ่มสิทธิ์' })).toBeInTheDocument()
   })
 })

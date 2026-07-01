@@ -18,9 +18,11 @@ describe('ReceivesPage', () => {
   })
 
   it('renders correctly', async () => {
-    ;(global.fetch as any).mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: [], meta: {} })
+    ;(global.fetch as any).mockImplementation(async (url: string) => {
+      if (url.includes('/api/employees')) {
+        return { ok: true, json: async () => [] }
+      }
+      return { ok: true, json: async () => ({ data: [], meta: {} }) }
     })
 
     renderWithSWR(<ReceivesPage />)

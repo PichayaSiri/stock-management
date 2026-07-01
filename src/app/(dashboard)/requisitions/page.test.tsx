@@ -18,15 +18,17 @@ describe('RequisitionsPage', () => {
   })
 
   it('renders correctly', async () => {
-    ;(global.fetch as any).mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: [], meta: {} })
+    ;(global.fetch as any).mockImplementation(async (url: string) => {
+      if (url.includes('/api/employees') || url.includes('/api/vehicles')) {
+        return { ok: true, json: async () => [] }
+      }
+      return { ok: true, json: async () => ({ data: [], meta: {} }) }
     })
 
     renderWithSWR(<RequisitionsPage />)
 
     await waitFor(() => {
-      expect(screen.getByText('รายการเบิกออก')).toBeInTheDocument()
+      expect(screen.getByText('รายการเบิกอะไหล่')).toBeInTheDocument()
     })
   })
 })
