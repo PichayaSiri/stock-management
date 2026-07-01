@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { roles } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { roleSchema } from "@/lib/validations/role";
 
 export async function PUT(
   request: Request,
@@ -15,7 +17,8 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const { name, description, permissions } = body;
+    const validatedData = roleSchema.parse(body);
+    const { name, description, permissions } = validatedData;
 
     const updatedRole = await db
       .update(roles)
@@ -34,6 +37,9 @@ export async function PUT(
 
     return NextResponse.json(updatedRole[0], { status: 200 });
   } catch (error: unknown) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ message: "ข้อมูลไม่ถูกต้อง", errors: (error as any).errors }, { status: 400 });
+    }
     if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "Role name already exists" }, { status: 409 });
     }

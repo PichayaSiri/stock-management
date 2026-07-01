@@ -3,18 +3,15 @@ import { db } from "@/db";
 import { employees, roles } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
+import { z } from "zod";
 import { signToken } from "@/lib/auth";
+import { loginSchema } from "@/lib/validations/auth";
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const { username, password } = await request.json();
-
-    if (!username || !password) {
-      return NextResponse.json(
-        { message: "Username and password are required" },
-        { status: 400 }
-      );
-    }
+    const body = await request.json();
+    const validatedData = loginSchema.parse(body);
+    const { username, password } = validatedData;
 
     const userRows = await db
       .select({
@@ -78,7 +75,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     return response;
   } catch (error: unknown) {
-    console.error("Login error", error);
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ message: "ข้อมูลไม่ถูกต้อง", errors: (error as any).errors }, { status: 400 });
+    }
+    console.error("API Error [POST /api/auth/login]:", error);
     return NextResponse.json(
       { message: "Internal server error" },
       { status: 500 }

@@ -2,38 +2,40 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import { loginSchema, LoginFormData } from "@/lib/validations/auth";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const form = useForm<LoginFormData>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      username: "",
+      password: "",
+    },
+  });
+
+  const handleLogin = form.handleSubmit(async (data) => {
     setError("");
-
-    if (!username || !password) {
-      setError("กรุณากรอกชื่อผู้ใช้งานและรหัสผ่าน");
-      return;
-    }
-
     setIsLoading(true);
 
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify(data),
       });
 
-      const data = await res.json();
+      const resData = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.message || "เกิดข้อผิดพลาดบางอย่าง");
+        throw new Error(resData.message || "เกิดข้อผิดพลาดบางอย่าง");
       }
 
       router.push("/dashboard");
@@ -42,7 +44,7 @@ export default function LoginPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  });
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-background p-6">
@@ -64,20 +66,32 @@ export default function LoginPage() {
         <form onSubmit={handleLogin} className="flex flex-col gap-5">
           {error && <div className="bg-red-500/10 text-danger p-3 rounded text-sm font-medium text-center">{error}</div>}
 
-          <Input
-            label="ชื่อผู้ใช้งาน"
-            type="text"
-            placeholder="กรอกชื่อผู้ใช้งานของคุณ"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
+          <Controller
+            control={form.control}
+            name="username"
+            render={({ field, fieldState }) => (
+              <Input
+                label="ชื่อผู้ใช้งาน"
+                type="text"
+                placeholder="กรอกชื่อผู้ใช้งานของคุณ"
+                error={fieldState.error?.message}
+                {...field}
+              />
+            )}
           />
 
-          <Input
-            label="รหัสผ่าน"
-            type="password"
-            placeholder="กรอกรหัสผ่านของคุณ"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+          <Controller
+            control={form.control}
+            name="password"
+            render={({ field, fieldState }) => (
+              <Input
+                label="รหัสผ่าน"
+                type="password"
+                placeholder="กรอกรหัสผ่านของคุณ"
+                error={fieldState.error?.message}
+                {...field}
+              />
+            )}
           />
 
           <Button type="submit" isLoading={isLoading} className="mt-2 p-3 text-base">

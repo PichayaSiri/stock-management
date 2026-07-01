@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { partItems } from "@/db/schema";
 import { desc, asc, ilike, and, sql, eq, or, isNull } from "drizzle-orm";
+import { z } from "zod";
 import { getSession } from "@/lib/auth";
+import { partSchema } from "@/lib/validations/part";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
@@ -112,14 +114,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     const body = await request.json();
-    const { partCode, name, description, unit, quantity, minQuantity, price, imageUrl } = body;
-
-    if (!partCode || !name || !unit) {
-      return NextResponse.json(
-        { message: "Part code, name, and unit are required" },
-        { status: 400 }
-      );
-    }
+    const validatedData = partSchema.parse(body);
+    const { partCode, name, description, unit, quantity, minQuantity, price, imageUrl } = validatedData;
 
     const newPart = await db
       .insert(partItems)
@@ -137,6 +133,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json(newPart[0], { status: 201 });
   } catch (error: unknown) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ message: "ข้อมูลไม่ถูกต้อง", errors: (error as any).errors }, { status: 400 });
+    }
     console.error("Error creating part:", error);
     if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") { // unique violation in pg
       return NextResponse.json(
@@ -159,18 +158,14 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     }
 
     const body = await request.json();
-    const { id, partCode, name, description, unit, quantity, minQuantity, price, imageUrl } = body;
-
+    const { id, ...rest } = body;
+    
     if (!id) {
       return NextResponse.json({ message: "Part ID is required" }, { status: 400 });
     }
 
-    if (!partCode || !name || !unit) {
-      return NextResponse.json(
-        { message: "Part code, name, and unit are required" },
-        { status: 400 }
-      );
-    }
+    const validatedData = partSchema.parse(rest);
+    const { partCode, name, description, unit, quantity, minQuantity, price, imageUrl } = validatedData;
 
     const updatedPart = await db
       .update(partItems)
@@ -194,6 +189,9 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json(updatedPart[0], { status: 200 });
   } catch (error: unknown) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ message: "ข้อมูลไม่ถูกต้อง", errors: (error as any).errors }, { status: 400 });
+    }
     console.error("Error updating part:", error);
     if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") { // unique violation in pg
       return NextResponse.json(

@@ -3,6 +3,8 @@ import { db } from "@/db";
 import { employees, roles } from "@/db/schema";
 import { desc, eq, isNull } from "drizzle-orm";
 import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { createEmployeeSchema, updateEmployeeSchema } from "@/lib/validations/employee";
 
 export async function GET() {
   try {
@@ -15,6 +17,7 @@ export async function GET() {
     const safeData = data.map(({ passwordHash, ...rest }) => rest);
     return NextResponse.json(safeData);
   } catch (error) {
+    console.error("API Error [GET /api/employees]:", error);
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
   }
 }
@@ -22,9 +25,10 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { username, password, firstName, lastName, roleId, imageUrl } = body;
+    const validatedData = createEmployeeSchema.parse(body);
+    const { username, password, firstName, lastName, roleId, imageUrl } = validatedData;
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(password as string, 10);
 
     const newUser = await db
       .insert(employees)
@@ -33,16 +37,20 @@ export async function POST(request: Request) {
         passwordHash,
         firstName,
         lastName,
-        roleId: Number(roleId),
+        roleId,
         imageUrl,
       })
       .returning();
 
     return NextResponse.json({ message: "Success" }, { status: 201 });
   } catch (error: unknown) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ message: "ข้อมูลไม่ถูกต้อง", errors: (error as any).errors }, { status: 400 });
+    }
     if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "Username already exists" }, { status: 409 });
     }
+    console.error("API Error [POST /api/employees]:", error);
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
   }
 }
@@ -50,7 +58,8 @@ export async function POST(request: Request) {
 export async function PUT(request: Request) {
   try {
     const body = await request.json();
-    const { id, username, password, firstName, lastName, roleId, imageUrl } = body;
+    const validatedData = updateEmployeeSchema.parse(body);
+    const { id, username, password, firstName, lastName, roleId, imageUrl } = validatedData;
 
     if (!id) {
       return NextResponse.json({ message: "Employee ID is required" }, { status: 400 });
@@ -60,7 +69,7 @@ export async function PUT(request: Request) {
       username,
       firstName,
       lastName,
-      roleId: Number(roleId),
+      roleId,
       imageUrl,
       updatedAt: new Date(),
     };
@@ -81,9 +90,13 @@ export async function PUT(request: Request) {
 
     return NextResponse.json({ message: "Success" }, { status: 200 });
   } catch (error: unknown) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ message: "ข้อมูลไม่ถูกต้อง", errors: (error as any).errors }, { status: 400 });
+    }
     if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "Username already exists" }, { status: 409 });
     }
+    console.error("API Error [PUT /api/employees]:", error);
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
   }
 }

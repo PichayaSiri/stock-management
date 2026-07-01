@@ -1,11 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import useSWR from "swr";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
 import ActionButtons from "@/components/ui/ActionButtons";
 import { Role } from "@/db/schema";
+import { roleSchema, RoleFormData } from "@/lib/validations/role";
 
 const availableMenus = [
   { id: "dashboard", label: "แดชบอร์ด" },
@@ -19,54 +23,37 @@ const availableMenus = [
   { id: "roles", label: "จัดการสิทธิ์" },
 ];
 
+const fetcher = (url: string) => fetch(url).then(res => {
+  if (!res.ok) throw new Error("An error occurred while fetching the data.");
+  return res.json();
+});
+
 export default function RolesPage() {
-  const [data, setData] = useState<Role[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data, error: fetchError, mutate, isLoading } = useSWR<Role[]>("/api/roles", fetcher);
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-
+  const [submitError, setSubmitError] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [formData, setFormData] = useState({ name: "", description: "" });
-  const [permissions, setPermissions] = useState<Record<string, { read: boolean; write: boolean; delete: boolean }>>({});
 
-  const fetchData = async () => {
-    try {
-      const res = await fetch("/api/roles");
-      if (res.ok) setData(await res.json());
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchData();
-  }, []);
+  const form = useForm<RoleFormData>({
+    resolver: zodResolver(roleSchema),
+    defaultValues: { name: "", description: "", permissions: {} },
+  });
 
   const openAddModal = () => {
     setEditingId(null);
-    setFormData({ name: "", description: "" });
-    
-    // Default permissions (empty/false)
     const defaultPerms: Record<string, { read: boolean; write: boolean; delete: boolean }> = {};
     availableMenus.forEach(m => {
       defaultPerms[m.id] = { read: false, write: false, delete: false };
     });
-    setPermissions(defaultPerms);
-    
-    setError("");
-    setFormErrors({});
+    form.reset({ name: "", description: "", permissions: defaultPerms });
+    setSubmitError("");
     setIsModalOpen(true);
   };
 
   const openEditModal = (role: Role) => {
     setEditingId(role.id);
-    setFormData({ name: role.name, description: role.description || "" });
-    
-    // Load existing permissions
     const loadedPerms: Record<string, { read: boolean; write: boolean; delete: boolean }> = {};
     availableMenus.forEach(m => {
       const p = (role.permissions as Record<string, { read: boolean; write: boolean; delete: boolean } | undefined>)?.[m.id];
@@ -76,10 +63,8 @@ export default function RolesPage() {
         delete: p?.delete || false,
       };
     });
-    setPermissions(loadedPerms);
-    
-    setError("");
-    setFormErrors({});
+    form.reset({ name: role.name, description: role.description || "", permissions: loadedPerms });
+    setSubmitError("");
     setIsModalOpen(true);
   };
 
@@ -92,26 +77,15 @@ export default function RolesPage() {
         const d = await res.json();
         throw new Error(d.message || "ลบสิทธิ์ผู้ใช้งานไม่สำเร็จ");
       }
-      await fetchData();
+      await mutate();
     } catch (err: unknown) {
       if (err instanceof Error) alert(err.message);
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    const errors: Record<string, string> = {};
-    if (!formData.name) errors.name = "กรุณากรอกข้อมูล";
-
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      return;
-    }
-
-    setFormErrors({});
+  const onSubmit = form.handleSubmit(async (formData) => {
     setIsSubmitting(true);
-    setError("");
+    setSubmitError("");
 
     const url = editingId ? `/api/roles/${editingId}` : "/api/roles";
     const method = editingId ? "PUT" : "POST";
@@ -120,7 +94,7 @@ export default function RolesPage() {
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, permissions }),
+        body: JSON.stringify(formData),
       });
 
       if (!res.ok) {
@@ -128,23 +102,24 @@ export default function RolesPage() {
         throw new Error(d.message || "บันทึกสิทธิ์ผู้ใช้งานไม่สำเร็จ");
       }
 
-      await fetchData();
+      await mutate();
       setIsModalOpen(false);
     } catch (err: unknown) {
-      if (err instanceof Error) setError(err.message);
+      if (err instanceof Error) setSubmitError(err.message);
     } finally {
       setIsSubmitting(false);
     }
-  };
+  });
 
   const handlePermChange = (menuId: string, action: "read" | "write" | "delete", checked: boolean) => {
-    setPermissions(prev => ({
-      ...prev,
+    const currentPerms = form.getValues("permissions") || {};
+    form.setValue("permissions", {
+      ...currentPerms,
       [menuId]: {
-        ...prev[menuId],
+        ...(currentPerms[menuId] || { read: false, write: false, delete: false }),
         [action]: checked,
       }
-    }));
+    });
   };
 
   return (
@@ -154,13 +129,19 @@ export default function RolesPage() {
         <Button onClick={openAddModal}>+ เพิ่มสิทธิ์</Button>
       </div>
 
+      {fetchError && (
+        <div className="bg-danger/10 text-danger p-4 rounded-lg border border-danger/20">
+          ไม่สามารถโหลดข้อมูลได้: {fetchError.message}
+        </div>
+      )}
+
       {isLoading ? (
         <div className="flex justify-center items-center py-12">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {data.map((role) => {
+          {data?.map((role) => {
             const perms = role.permissions as Record<string, { read: boolean; write: boolean; delete: boolean } | undefined> | null;
             const accessibleMenus = availableMenus.filter(m => perms?.[m.id]?.read || perms?.[m.id]?.write || perms?.[m.id]?.delete);
             return (
@@ -224,11 +205,24 @@ export default function RolesPage() {
       )}
 
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingId ? "แก้ไขสิทธิ์" : "เพิ่มสิทธิ์"}>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          {error && <div className="text-danger font-medium text-sm">{error}</div>}
+        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+          {submitError && <div className="text-danger font-medium text-sm">{submitError}</div>}
+          
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input label="ชื่อสิทธิ์ *" required error={formErrors.name} value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} disabled={editingId !== null && formData.name === "admin"} />
-            <Input label="รายละเอียด" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} />
+            <Controller
+              control={form.control}
+              name="name"
+              render={({ field, fieldState }) => (
+                <Input label="ชื่อสิทธิ์ *" required error={fieldState.error?.message} {...field} disabled={editingId !== null && form.getValues("name") === "admin"} />
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="description"
+              render={({ field, fieldState }) => (
+                <Input label="รายละเอียด" error={fieldState.error?.message} {...field} value={field.value || ""} />
+              )}
+            />
           </div>
 
           <div className="mt-2">
@@ -245,33 +239,40 @@ export default function RolesPage() {
                 </thead>
                 <tbody className="divide-y divide-border">
                   {availableMenus.map(menu => (
-                    <tr key={menu.id} className="hover:bg-gray-50/50">
-                      <td className="px-4 py-3 text-sm text-text font-medium">{menu.label}</td>
-                      <td className="px-4 py-3 text-center">
-                        <input 
-                          type="checkbox" 
-                          className="w-4 h-4 cursor-pointer accent-primary" 
-                          checked={permissions[menu.id]?.read || false}
-                          onChange={(e) => handlePermChange(menu.id, "read", e.target.checked)}
-                        />
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <input 
-                          type="checkbox" 
-                          className="w-4 h-4 cursor-pointer accent-primary" 
-                          checked={permissions[menu.id]?.write || false}
-                          onChange={(e) => handlePermChange(menu.id, "write", e.target.checked)}
-                        />
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <input 
-                          type="checkbox" 
-                          className="w-4 h-4 cursor-pointer accent-primary" 
-                          checked={permissions[menu.id]?.delete || false}
-                          onChange={(e) => handlePermChange(menu.id, "delete", e.target.checked)}
-                        />
-                      </td>
-                    </tr>
+                    <Controller
+                      key={menu.id}
+                      control={form.control}
+                      name={`permissions`}
+                      render={({ field }) => (
+                        <tr className="hover:bg-gray-50/50">
+                          <td className="px-4 py-3 text-sm text-text font-medium">{menu.label}</td>
+                          <td className="px-4 py-3 text-center">
+                            <input 
+                              type="checkbox" 
+                              className="w-4 h-4 cursor-pointer accent-primary" 
+                              checked={field.value?.[menu.id]?.read || false}
+                              onChange={(e) => handlePermChange(menu.id, "read", e.target.checked)}
+                            />
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <input 
+                              type="checkbox" 
+                              className="w-4 h-4 cursor-pointer accent-primary" 
+                              checked={field.value?.[menu.id]?.write || false}
+                              onChange={(e) => handlePermChange(menu.id, "write", e.target.checked)}
+                            />
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <input 
+                              type="checkbox" 
+                              className="w-4 h-4 cursor-pointer accent-primary" 
+                              checked={field.value?.[menu.id]?.delete || false}
+                              onChange={(e) => handlePermChange(menu.id, "delete", e.target.checked)}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    />
                   ))}
                 </tbody>
               </table>
@@ -279,7 +280,7 @@ export default function RolesPage() {
           </div>
           
           <div className="mt-4 flex flex-col md:flex-row gap-3 md:justify-end">
-            <Button type="button" variant="secondary" onClick={() => { setIsModalOpen(false); setFormErrors({}); }}>ยกเลิก</Button>
+            <Button type="button" variant="secondary" onClick={() => { setIsModalOpen(false); form.reset(); }}>ยกเลิก</Button>
             <Button type="submit" isLoading={isSubmitting}>บันทึก</Button>
           </div>
         </form>

@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import useSWR from "swr";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import Button from "@/components/ui/Button";
 import Table, { ColumnDef } from "@/components/ui/Table";
 import Modal from "@/components/ui/Modal";
@@ -10,6 +13,7 @@ import Badge from "@/components/ui/Badge";
 import FileUpload from "@/components/ui/FileUpload";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import ActionButtons from "@/components/ui/ActionButtons";
+import { partSchema, PartFormData } from "@/lib/validations/part";
 
 interface PartItem {
   id: number;
@@ -23,23 +27,24 @@ interface PartItem {
   imageUrl?: string;
 }
 
-export default function PartsPage() {
-  interface PaginationMeta {
-    totalPages: number;
-    stats?: {
-      totalParts: number;
-      lowStockParts: number;
-      totalValue: number;
-    };
-  }
+interface PaginationMeta {
+  totalPages: number;
+  stats?: {
+    totalParts: number;
+    lowStockParts: number;
+    totalValue: number;
+  };
+}
 
-  const [parts, setParts] = useState<PartItem[]>([]);
-  const [meta, setMeta] = useState<Partial<PaginationMeta>>({});
-  const [isLoading, setIsLoading] = useState(true);
+const fetcher = (url: string) => fetch(url).then(res => {
+  if (!res.ok) throw new Error("An error occurred while fetching the data.");
+  return res.json();
+});
+
+export default function PartsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [confirmState, setConfirmState] = useState<{ isOpen: boolean; action: "create" | "edit" | "delete" | null; targetId: number | null }>({ isOpen: false, action: null, targetId: null });
 
@@ -49,81 +54,48 @@ export default function PartsPage() {
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [globalSearch, setGlobalSearch] = useState("");
 
-  const [formData, setFormData] = useState({
-    partCode: "",
-    name: "",
-    description: "",
-    unit: "",
-    quantity: 0,
-    minQuantity: 0,
-    price: "0",
-    imageUrl: "",
+  const params = new URLSearchParams({
+    page: page.toString(),
+    limit: "10",
+    sortBy: sortColumn || "createdAt",
+    sortOrder: sortDirection || "desc",
+    search: globalSearch,
   });
 
-  const fetchParts = async () => {
-    setIsLoading(true);
-    try {
-      const params = new URLSearchParams({
-        page: page.toString(),
-        limit: "10",
-        sortBy: sortColumn || "createdAt",
-        sortOrder: sortDirection || "desc",
-        search: globalSearch,
-      });
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value) params.append(`filter_${key}`, value);
+  });
 
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value) params.append(`filter_${key}`, value);
-      });
+  const { data: responseData, error: fetchError, mutate, isLoading } = useSWR<{ data: PartItem[], meta: PaginationMeta }>(`/api/parts?${params.toString()}`, fetcher, {
+    keepPreviousData: true,
+  });
 
-      const res = await fetch(`/api/parts?${params.toString()}`);
-      if (res.ok) {
-        const result = await res.json();
-        setParts(result.data || []);
-        setMeta(result.meta || {});
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const parts = responseData?.data || [];
+  const meta = responseData?.meta || {} as Partial<PaginationMeta>;
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchParts();
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [page, sortColumn, sortDirection, filters, globalSearch]);
+  const form = useForm<PartFormData>({
+    resolver: zodResolver(partSchema),
+    defaultValues: {
+      partCode: "",
+      name: "",
+      description: "",
+      unit: "",
+      quantity: 0,
+      minQuantity: 0,
+      price: "0",
+      imageUrl: "",
+    },
+  });
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value, type } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "number" ? Number(value) : value,
-    }));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    const errors: Record<string, string> = {};
-    if (!formData.partCode) errors.partCode = "กรุณากรอกรหัสอะไหล่";
-    if (!formData.name) errors.name = "กรุณากรอกชื่ออะไหล่";
-    if (!formData.unit) errors.unit = "กรุณากรอกหน่วย";
-
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      return;
-    }
-
-    setFormErrors({});
+  const onSubmit = form.handleSubmit((data) => {
+    setSubmitError("");
     setConfirmState({ isOpen: true, action: editingId ? "edit" : "create", targetId: editingId });
-  };
+  });
 
   const executeAction = async () => {
     if (!confirmState.action) return;
     setIsSubmitting(true);
-    setError("");
+    setSubmitError("");
 
     try {
       if (confirmState.action === "delete") {
@@ -132,11 +104,12 @@ export default function PartsPage() {
           const d = await res.json();
           throw new Error(d.message || "ลบรายการอะไหล่ไม่สำเร็จ");
         }
-        await fetchParts();
+        await mutate();
         setConfirmState({ isOpen: false, action: null, targetId: null });
       } else {
         const url = "/api/parts";
         const method = confirmState.action === "edit" ? "PUT" : "POST";
+        const formData = form.getValues();
         const payload = confirmState.action === "edit" ? { ...formData, id: confirmState.targetId } : formData;
 
         const res = await fetch(url, {
@@ -150,19 +123,10 @@ export default function PartsPage() {
           throw new Error(data.message || (confirmState.action === "edit" ? "แก้ไขรายการอะไหล่ไม่สำเร็จ" : "สร้างรายการอะไหล่ไม่สำเร็จ"));
         }
 
-        await fetchParts();
+        await mutate();
         setIsModalOpen(false);
         setEditingId(null);
-        setFormData({
-          partCode: "",
-          name: "",
-          description: "",
-          unit: "",
-          quantity: 0,
-          minQuantity: 0,
-          price: "0",
-          imageUrl: "",
-        });
+        form.reset();
         setConfirmState({ isOpen: false, action: null, targetId: null });
       }
     } catch (err: unknown) {
@@ -170,7 +134,7 @@ export default function PartsPage() {
         if (err instanceof Error) alert(err.message);
         setConfirmState({ isOpen: false, action: null, targetId: null });
       } else {
-        if (err instanceof Error) setError(err.message);
+        if (err instanceof Error) setSubmitError(err.message);
         setConfirmState({ isOpen: false, action: null, targetId: null });
       }
     } finally {
@@ -228,8 +192,7 @@ export default function PartsPage() {
 
   const handleAdd = () => {
     setEditingId(null);
-    setFormErrors({});
-    setFormData({
+    form.reset({
       partCode: "",
       name: "",
       description: "",
@@ -239,13 +202,13 @@ export default function PartsPage() {
       price: "0",
       imageUrl: "",
     });
+    setSubmitError("");
     setIsModalOpen(true);
   };
 
   const handleEdit = (part: PartItem) => {
     setEditingId(part.id);
-    setFormErrors({});
-    setFormData({
+    form.reset({
       partCode: part.partCode,
       name: part.name || "",
       description: part.description || "",
@@ -255,6 +218,7 @@ export default function PartsPage() {
       price: part.price ? part.price.toString() : "0",
       imageUrl: part.imageUrl || "",
     });
+    setSubmitError("");
     setIsModalOpen(true);
   };
 
@@ -264,6 +228,12 @@ export default function PartsPage() {
         <h1 className="text-2xl font-semibold text-text">คลังอะไหล่</h1>
         <Button onClick={handleAdd}>+ เพิ่มอะไหล่</Button>
       </div>
+
+      {fetchError && (
+        <div className="bg-danger/10 text-danger p-4 rounded-lg border border-danger/20">
+          ไม่สามารถโหลดข้อมูลได้: {fetchError.message}
+        </div>
+      )}
 
       {!isLoading && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -347,73 +317,115 @@ export default function PartsPage() {
         onClose={() => setIsModalOpen(false)}
         title={editingId ? "แก้ไขอะไหล่" : "เพิ่มอะไหล่"}
       >
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          {error && <div className="text-danger font-medium text-sm">{error}</div>}
+        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+          {submitError && <div className="text-danger font-medium text-sm">{submitError}</div>}
 
-          <FileUpload 
-            label="รูปภาพอะไหล่ (ไม่บังคับ)" 
-            onUploadComplete={(url) => setFormData({ ...formData, imageUrl: url })} 
-            initialImage={formData.imageUrl}
+          <Controller
+            control={form.control}
+            name="imageUrl"
+            render={({ field }) => (
+              <FileUpload 
+                label="รูปภาพอะไหล่ (ไม่บังคับ)" 
+                onUploadComplete={(url) => field.onChange(url)} 
+                initialImage={field.value || ""}
+              />
+            )}
           />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="รหัสอะไหล่ *"
+            <Controller
+              control={form.control}
               name="partCode"
-              required
-              error={formErrors.partCode}
-              value={formData.partCode}
-              onChange={handleInputChange}
+              render={({ field, fieldState }) => (
+                <Input
+                  label="รหัสอะไหล่ *"
+                  required
+                  error={fieldState.error?.message}
+                  {...field}
+                />
+              )}
             />
-            <Input
-              label="ชื่ออะไหล่ *"
+            <Controller
+              control={form.control}
               name="name"
-              required
-              error={formErrors.name}
-              value={formData.name}
-              onChange={handleInputChange}
+              render={({ field, fieldState }) => (
+                <Input
+                  label="ชื่ออะไหล่ *"
+                  required
+                  error={fieldState.error?.message}
+                  {...field}
+                />
+              )}
             />
           </div>
 
-          <Input
-            label="รายละเอียด"
+          <Controller
+            control={form.control}
             name="description"
-            value={formData.description}
-            onChange={handleInputChange}
+            render={({ field, fieldState }) => (
+              <Input
+                label="รายละเอียด"
+                error={fieldState.error?.message}
+                {...field}
+                value={field.value || ""}
+              />
+            )}
           />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="หน่วย (เช่น ชิ้น, กล่อง) *"
+            <Controller
+              control={form.control}
               name="unit"
-              required
-              error={formErrors.unit}
-              value={formData.unit}
-              onChange={handleInputChange}
+              render={({ field, fieldState }) => (
+                <Input
+                  label="หน่วย (เช่น ชิ้น, กล่อง) *"
+                  required
+                  error={fieldState.error?.message}
+                  {...field}
+                />
+              )}
             />
-            <NumericInput
-              label="ราคา (฿)"
+            <Controller
+              control={form.control}
               name="price"
-              allowDecimals={true}
-              value={formData.price}
-              onChange={(val) => setFormData(prev => ({ ...prev, price: val }))}
+              render={({ field, fieldState }) => (
+                <NumericInput
+                  label="ราคา (฿) *"
+                  allowDecimals={true}
+                  error={fieldState.error?.message}
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <NumericInput
-              label="จำนวน"
+            <Controller
+              control={form.control}
               name="quantity"
-              allowDecimals={false}
-              value={formData.quantity}
-              onChange={(val) => setFormData(prev => ({ ...prev, quantity: Number(val) }))}
+              render={({ field, fieldState }) => (
+                <NumericInput
+                  label="จำนวน"
+                  allowDecimals={false}
+                  error={fieldState.error?.message}
+                  value={field.value.toString()}
+                  onChange={(val) => field.onChange(Number(val))}
+                />
+              )}
             />
-            <NumericInput
-              label="จำนวนขั้นต่ำ"
+            <Controller
+              control={form.control}
               name="minQuantity"
-              allowDecimals={false}
-              value={formData.minQuantity}
-              onChange={(val) => setFormData(prev => ({ ...prev, minQuantity: Number(val) }))}
+              render={({ field, fieldState }) => (
+                <NumericInput
+                  label="จำนวนขั้นต่ำ"
+                  allowDecimals={false}
+                  error={fieldState.error?.message}
+                  value={field.value.toString()}
+                  onChange={(val) => field.onChange(Number(val))}
+                />
+              )}
             />
           </div>
 
@@ -421,7 +433,7 @@ export default function PartsPage() {
             <Button
               type="button"
               variant="secondary"
-              onClick={() => { setIsModalOpen(false); setFormErrors({}); }}
+              onClick={() => { setIsModalOpen(false); form.reset(); }}
             >
               ยกเลิก
             </Button>
