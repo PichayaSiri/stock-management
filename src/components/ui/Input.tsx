@@ -20,7 +20,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
             ${error ? 'border-danger focus:border-danger focus:ring-2 focus:ring-danger/20' : 'border-border focus:border-primary focus:ring-2 focus:ring-primary/20 hover:border-primary/80'}`}
           {...props}
         />
-        {error && <span className="text-xs text-danger font-medium mt-1">{error}</span>}
+        {error && <span role="alert" className="text-xs text-danger font-medium mt-1">{error}</span>}
       </div>
     );
   }
