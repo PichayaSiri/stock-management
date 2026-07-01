@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { requisitions, requisitionItems } from "@/db/schema";
+import { requisitions, requisitionItems, partItems } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
 export async function GET(
@@ -16,6 +16,15 @@ export async function GET(
       where: eq(requisitions.id, reqId),
       with: {
         items: true,
+        returns: {
+          with: {
+            items: {
+              with: {
+                partItem: true,
+              }
+            }
+          }
+        }
       },
     });
 
@@ -38,7 +47,7 @@ export async function PUT(
     if (isNaN(reqId)) return NextResponse.json({ message: "Invalid ID" }, { status: 400 });
 
     const body = await request.json();
-    const { documentNo, vehicleId, remarks, items, requesterId } = body;
+    const { documentNo, vehicleId, remarks, items, requesterId, status } = body;
 
     if (!documentNo || !items || items.length === 0 || !requesterId) {
       return NextResponse.json({ message: "Invalid data" }, { status: 400 });
@@ -46,15 +55,60 @@ export async function PUT(
 
     // Check if requisition exists and its status
     const existing = await db.query.requisitions.findFirst({
-      where: eq(requisitions.id, reqId)
+      where: eq(requisitions.id, reqId),
+      with: { items: true }
     });
 
     if (!existing) {
       return NextResponse.json({ message: "Not found" }, { status: 404 });
     }
 
-    if (existing.status !== "pending") {
-      return NextResponse.json({ message: "Cannot edit non-pending requisition" }, { status: 400 });
+    const newStatus = status || existing.status;
+    const stockChanges: Record<number, number> = {};
+
+    if (existing.status === "approved") {
+      // Revert the previous deduction
+      for (const item of existing.items) {
+        stockChanges[item.partItemId] = (stockChanges[item.partItemId] || 0) + item.quantity;
+      }
+    }
+
+    if (newStatus === "approved") {
+      // Apply the new deduction
+      for (const item of items) {
+        const partId = Number(item.partItemId);
+        stockChanges[partId] = (stockChanges[partId] || 0) - Number(item.quantity);
+      }
+    }
+
+    // Validate stock
+    for (const [partIdStr, change] of Object.entries(stockChanges)) {
+      const partId = Number(partIdStr);
+      if (change < 0) {
+        const part = await db.query.partItems.findFirst({
+          where: eq(partItems.id, partId)
+        });
+        if (!part) return NextResponse.json({ message: `Part ID ${partId} not found` }, { status: 404 });
+        
+        if (part.quantity + change < 0) {
+          return NextResponse.json({ message: `สต็อกไม่เพียงพอสำหรับอะไหล่ ${part.name} (รหัส: ${part.partCode}). คงเหลือ: ${part.quantity}` }, { status: 400 });
+        }
+      }
+    }
+
+    // Update stock
+    for (const [partIdStr, change] of Object.entries(stockChanges)) {
+      const partId = Number(partIdStr);
+      if (change !== 0) {
+        const part = await db.query.partItems.findFirst({
+          where: eq(partItems.id, partId)
+        });
+        if (part) {
+          await db.update(partItems)
+            .set({ quantity: part.quantity + change })
+            .where(eq(partItems.id, partId));
+        }
+      }
     }
 
     // Update requisition
@@ -65,6 +119,7 @@ export async function PUT(
         vehicleId: vehicleId ? Number(vehicleId) : null,
         requesterId: Number(requesterId),
         remarks,
+        status: status || existing.status,
         updatedAt: new Date(),
       })
       .where(eq(requisitions.id, reqId))

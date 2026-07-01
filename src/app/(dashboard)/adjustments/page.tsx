@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import Table, { ColumnDef } from "@/components/ui/Table";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
+import NumericInput from "@/components/ui/NumericInput";
 import Combobox from "@/components/ui/Combobox";
 import { format } from "date-fns";
 
@@ -32,8 +33,9 @@ export default function AdjustmentsPage() {
 
   const [data, setData] = useState<AdjustmentData[]>([]);
   const [meta, setMeta] = useState<Partial<PaginationMeta>>({});
-  const [parts, setParts] = useState<{ id: number; partCode: string; name: string; quantity: number }[]>([]);
+  const [parts, setParts] = useState<{ id: number; partCode: string; name: string; quantity: number; price: string }[]>([]);
   const [employees, setEmployees] = useState<{ id: number; firstName: string; lastName: string }[]>([]);
+  const [currentUser, setCurrentUser] = useState<{ id: number; firstName: string; lastName: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -51,6 +53,7 @@ export default function AdjustmentsPage() {
     partItemId: "",
     adjusterId: "",
     newQuantity: 0,
+    newPrice: "",
     reason: "",
   });
 
@@ -69,10 +72,11 @@ export default function AdjustmentsPage() {
         if (value) params.append(`filter_${key}`, value);
       });
 
-      const [adjRes, partRes, empRes] = await Promise.all([
+      const [adjRes, partRes, empRes, meRes] = await Promise.all([
         fetch(`/api/adjustments?${params.toString()}`),
         fetch("/api/parts?all=true"),
         fetch("/api/employees"),
+        fetch("/api/auth/me"),
       ]);
 
       if (adjRes.ok) {
@@ -80,12 +84,16 @@ export default function AdjustmentsPage() {
         setData(result.data || []);
         setMeta(result.meta || {});
       }
-      
+
       if (partRes.ok) {
         const partResult = await partRes.json();
         setParts(partResult.data || []);
       }
       if (empRes.ok) setEmployees(await empRes.json());
+      if (meRes.ok) {
+        const meResult = await meRes.json();
+        if (meResult.user) setCurrentUser(meResult.user);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -103,12 +111,17 @@ export default function AdjustmentsPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    const submitData = {
+      ...formData,
+      adjusterId: currentUser ? currentUser.id.toString() : formData.adjusterId,
+    };
+
     const errors: Record<string, string> = {};
-    if (!formData.documentNo) errors.documentNo = "กรุณากรอกข้อมูล";
-    if (!formData.adjusterId) errors.adjusterId = "กรุณากรอกข้อมูล";
-    if (!formData.partItemId) errors.partItemId = "กรุณากรอกข้อมูล";
-    if (formData.newQuantity === null || formData.newQuantity === undefined || formData.newQuantity < 0) errors.newQuantity = "กรุณากรอกข้อมูล";
-    if (!formData.reason) errors.reason = "กรุณากรอกข้อมูล";
+    if (!submitData.documentNo) errors.documentNo = "กรุณากรอกข้อมูล";
+    if (!submitData.adjusterId) errors.adjusterId = "กรุณากรอกข้อมูล";
+    if (!submitData.partItemId) errors.partItemId = "กรุณากรอกข้อมูล";
+    if (submitData.newQuantity === null || submitData.newQuantity === undefined || submitData.newQuantity < 0) errors.newQuantity = "กรุณากรอกข้อมูล";
+    if (!submitData.reason) errors.reason = "กรุณากรอกข้อมูล";
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
@@ -123,14 +136,14 @@ export default function AdjustmentsPage() {
       const res = await fetch("/api/adjustments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(submitData),
       });
 
       if (res.ok) {
         await fetchData();
         setIsModalOpen(false);
         setFormErrors({});
-        setFormData({ documentNo: `ADJ-${Date.now()}`, partItemId: "", adjusterId: "", newQuantity: 0, reason: "" });
+        setFormData({ documentNo: `ADJ-${Date.now()}`, partItemId: "", adjusterId: "", newQuantity: 0, newPrice: "", reason: "" });
       } else {
         setError("สร้างการปรับปรุงสต็อกไม่สำเร็จ");
       }
@@ -144,21 +157,21 @@ export default function AdjustmentsPage() {
 
   const columns: ColumnDef<AdjustmentData>[] = [
     { header: "เลขที่เอกสาร", key: "documentNo", sortable: true, filterable: true },
-    { 
-      header: "วันที่", 
+    {
+      header: "วันที่",
       key: "adjustmentDate",
       sortable: true,
       cell: (item) => format(new Date(item.adjustmentDate), "dd/MM/yyyy HH:mm")
     },
-    { 
-      header: "อะไหล่", 
+    {
+      header: "อะไหล่",
       key: "part",
       cell: (item) => item.partItem ? `${item.partItem.partCode} - ${item.partItem.name}` : "-"
     },
     { header: "จำนวนเดิม", key: "oldQuantity", align: "right", sortable: true },
     { header: "จำนวนใหม่", key: "newQuantity", align: "right", sortable: true },
-    { 
-      header: "ผู้ปรับปรุง", 
+    {
+      header: "ผู้ปรับปรุง",
       key: "adjuster",
       cell: (item) => item.adjuster ? `${item.adjuster.firstName} ${item.adjuster.lastName}` : "-"
     },
@@ -243,18 +256,15 @@ export default function AdjustmentsPage() {
         )}
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="เพิ่มการปรับปรุง">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="เพิ่มการปรับปรุง" size="lg">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {error && <div className="text-danger font-medium text-sm">{error}</div>}
           <div className="flex flex-col md:grid md:grid-cols-2 gap-4">
             <Input label="เลขที่เอกสาร *" required error={formErrors.documentNo} value={formData.documentNo} onChange={(e) => setFormData({ ...formData, documentNo: e.target.value })} />
-            <Combobox
+            <Input
               label="ผู้ปรับปรุง *"
-              error={formErrors.adjusterId}
-              value={formData.adjusterId?.toString() || ""}
-              onChange={(val) => setFormData({ ...formData, adjusterId: val.toString() })}
-              options={employees.map((e) => ({ value: e.id.toString(), label: `${e.firstName} ${e.lastName}` }))}
-              placeholder="เลือกผู้ปรับปรุง..."
+              value={currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : formData.adjusterId}
+              disabled
             />
           </div>
 
@@ -262,22 +272,75 @@ export default function AdjustmentsPage() {
             label="รายการอะไหล่ *"
             error={formErrors.partItemId}
             value={formData.partItemId?.toString() || ""}
-            onChange={(val) => setFormData({ ...formData, partItemId: val.toString() })}
-            options={parts.map((p) => ({ value: p.id.toString(), label: `${p.partCode} - ${p.name} (Current Qty: ${p.quantity})` }))}
+            onChange={(val) => {
+              const selectedPart = parts.find(p => p.id.toString() === val.toString());
+              setFormData({
+                ...formData,
+                partItemId: val.toString(),
+                newQuantity: selectedPart ? selectedPart.quantity : 0,
+                newPrice: selectedPart ? selectedPart.price || "0" : ""
+              });
+            }}
+            options={parts.map((p) => ({ value: p.id.toString(), label: `${p.partCode} - ${p.name}` }))}
             placeholder="ค้นหาหรือเลือกอะไหล่..."
           />
 
-          <Input
-            label="จำนวนใหม่ *"
-            required
-            error={formErrors.newQuantity}
-            type="number"
-            min="0"
-            value={formData.newQuantity}
-            onChange={(e) => setFormData({ ...formData, newQuantity: Number(e.target.value) })}
-          />
+          {(() => {
+            const selectedPart = parts.find(p => p.id.toString() === formData.partItemId?.toString());
+            const diffQty = selectedPart ? formData.newQuantity - selectedPart.quantity : 0;
+            const diffPrice = selectedPart ? Number(formData.newPrice || 0) - Number(selectedPart.price || 0) : 0;
+            return (
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-col md:grid md:grid-cols-3 gap-4">
+                  <NumericInput
+                    label="จำนวนเดิม"
+                    disabled
+                    value={selectedPart ? selectedPart.quantity : ""}
+                    className="bg-gray-50 text-gray-500"
+                  />
+                  <NumericInput
+                    label="จำนวนใหม่ *"
+                    required
+                    error={formErrors.newQuantity}
+                    min="0"
+                    allowDecimals={false}
+                    value={formData.newQuantity}
+                    onChange={(val) => setFormData({ ...formData, newQuantity: Number(val) })}
+                  />
+                  <NumericInput
+                    label="ส่วนต่างจำนวน"
+                    disabled
+                    value={selectedPart ? diffQty : ""}
+                    className={diffQty > 0 ? "text-success font-medium bg-success/5" : diffQty < 0 ? "text-danger font-medium bg-danger/5" : "bg-gray-50"}
+                  />
+                </div>
+                <div className="flex flex-col md:grid md:grid-cols-3 gap-4">
+                  <NumericInput
+                    label="ราคาเดิม"
+                    disabled
+                    allowDecimals={true}
+                    value={selectedPart ? selectedPart.price : ""}
+                    className="bg-gray-50 text-gray-500"
+                  />
+                  <NumericInput
+                    label="ราคาใหม่"
+                    allowDecimals={true}
+                    value={formData.newPrice}
+                    onChange={(val) => setFormData({ ...formData, newPrice: val })}
+                  />
+                  <NumericInput
+                    label="ส่วนต่างราคา"
+                    disabled
+                    allowDecimals={true}
+                    value={selectedPart ? diffPrice.toFixed(2) : ""}
+                    className={diffPrice > 0 ? "text-success font-medium bg-success/5" : diffPrice < 0 ? "text-danger font-medium bg-danger/5" : "bg-gray-50"}
+                  />
+                </div>
+              </div>
+            );
+          })()}
 
-          <Input label="เหตุผล" required error={formErrors.reason} value={formData.reason} onChange={(e) => setFormData({ ...formData, reason: e.target.value })} />
+          <Input label="เหตุผล" error={formErrors.reason} value={formData.reason} onChange={(e) => setFormData({ ...formData, reason: e.target.value })} />
 
           <div className="mt-4 flex flex-col md:flex-row gap-3 md:justify-end">
             <Button type="button" variant="secondary" onClick={() => { setIsModalOpen(false); setFormErrors({}); }}>ยกเลิก</Button>

@@ -155,6 +155,8 @@ export const adjustments = pgTable("adjustments", {
   partItemId: integer("part_item_id").references(() => partItems.id).notNull(),
   oldQuantity: integer("old_quantity").notNull(),
   newQuantity: integer("new_quantity").notNull(),
+  oldPrice: decimal("old_price", { precision: 10, scale: 2 }),
+  newPrice: decimal("new_price", { precision: 10, scale: 2 }),
   reason: text("reason"), // e.g., 'stock take', 'damaged', 'lost'
   createdAt: timestamp("created_at").defaultNow(),
   deletedAt: timestamp("deleted_at"),

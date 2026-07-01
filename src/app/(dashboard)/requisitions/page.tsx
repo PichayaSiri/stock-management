@@ -12,6 +12,13 @@ import ActionButtons from "@/components/ui/ActionButtons";
 import { format } from "date-fns";
 
 export default function RequisitionsPage() {
+  interface ReturnTransaction {
+    id: number;
+    documentNo: string;
+    returnDate: string | Date;
+    items: { partItemId: number; quantity: number; partItem: { name: string, partCode: string } }[];
+  }
+
   interface RequisitionData {
     id: number;
     documentNo: string;
@@ -22,7 +29,8 @@ export default function RequisitionsPage() {
     remarks: string | null;
     vehicle: { licensePlate: string } | null;
     requester: { firstName: string; lastName: string } | null;
-    items: { partItemId: number; quantity: number }[];
+    items: { partItemId: number; quantity: number; partItem?: { name: string, partCode: string, price: string } }[];
+    returns?: ReturnTransaction[];
   }
 
   interface PaginationMeta {
@@ -44,6 +52,8 @@ export default function RequisitionsPage() {
   const [error, setError] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [viewData, setViewData] = useState<RequisitionData | null>(null);
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
 
   const [page, setPage] = useState(1);
   const [sortColumn, setSortColumn] = useState<string | null>("createdAt");
@@ -56,6 +66,7 @@ export default function RequisitionsPage() {
     vehicleId: "",
     requesterId: "",
     remarks: "",
+    status: "pending" as "pending" | "approved" | "rejected",
   });
 
   const [reqItems, setReqItems] = useState([{ partItemId: "", quantity: 1 }]);
@@ -115,6 +126,7 @@ export default function RequisitionsPage() {
       vehicleId: item.vehicleId ? item.vehicleId.toString() : "",
       requesterId: item.requesterId ? item.requesterId.toString() : "",
       remarks: item.remarks || "",
+      status: item.status,
     });
     if (item.items && item.items.length > 0) {
       setReqItems(item.items.map((i) => ({
@@ -198,10 +210,12 @@ export default function RequisitionsPage() {
           vehicleId: "",
           requesterId: "",
           remarks: "",
+          status: "pending",
         });
         setReqItems([{ partItemId: "", quantity: 1 }]);
       } else {
-        setError(editingId ? "แก้ไขรายการเบิกไม่สำเร็จ" : "สร้างรายการเบิกไม่สำเร็จ");
+        const errorData = await res.json().catch(() => null);
+        setError(errorData?.message || (editingId ? "แก้ไขรายการเบิกไม่สำเร็จ" : "สร้างรายการเบิกไม่สำเร็จ"));
       }
     } catch (err) {
       console.error(err);
@@ -246,12 +260,14 @@ export default function RequisitionsPage() {
       key: "actions",
       align: "center",
       cell: (item) => (
-        item.status === "pending" ? (
-          <ActionButtons
-            onEdit={() => handleEdit(item)}
-            onDelete={() => handleDelete(item.id)}
-          />
-        ) : <div className="text-center text-gray-400">-</div>
+        <ActionButtons
+          onView={() => {
+            setViewData(item);
+            setIsViewModalOpen(true);
+          }}
+          onEdit={() => handleEdit(item)}
+          onDelete={() => handleDelete(item.id)}
+        />
       )
     }
   ];
@@ -342,6 +358,7 @@ export default function RequisitionsPage() {
           vehicleId: "",
           requesterId: "",
           remarks: "",
+          status: "pending",
         });
         setReqItems([{ partItemId: "", quantity: 1 }]);
         setFormErrors({});
@@ -366,13 +383,28 @@ export default function RequisitionsPage() {
             />
           </div>
 
-          <Combobox
-            label="รถที่นำไปใช้"
-            value={formData.vehicleId?.toString() || ""}
-            onChange={(val) => setFormData({ ...formData, vehicleId: val.toString() })}
-            options={vehicles.map((v) => ({ value: v.id.toString(), label: v.licensePlate }))}
-            placeholder="เลือกรถที่นำไปใช้..."
-          />
+          <div className="flex flex-col md:grid md:grid-cols-2 gap-4">
+            <Combobox
+              label="รถที่นำไปใช้"
+              value={formData.vehicleId?.toString() || ""}
+              onChange={(val) => setFormData({ ...formData, vehicleId: val.toString() })}
+              options={vehicles.map((v) => ({ value: v.id.toString(), label: v.licensePlate }))}
+              placeholder="เลือกรถที่นำไปใช้..."
+            />
+            {editingId && (
+              <Combobox
+                label="สถานะ *"
+                value={formData.status}
+                onChange={(val) => setFormData({ ...formData, status: val.toString() as any })}
+                options={[
+                  { value: "pending", label: "รออนุมัติ" },
+                  { value: "approved", label: "อนุมัติแล้ว" },
+                  { value: "rejected", label: "ไม่อนุมัติ" }
+                ]}
+                placeholder="เลือกสถานะ..."
+              />
+            )}
+          </div>
 
           <div className="flex flex-col gap-3 mt-2 border border-border rounded-lg p-4 bg-gray-50/30">
             <h3 className="font-semibold text-text">รายการอะไหล่ที่เบิก</h3>
@@ -465,6 +497,7 @@ export default function RequisitionsPage() {
                 vehicleId: "",
                 requesterId: "",
                 remarks: "",
+                status: "pending",
               });
               setReqItems([{ partItemId: "", quantity: 1 }]);
               setFormErrors({});
@@ -472,6 +505,108 @@ export default function RequisitionsPage() {
             <Button type="submit" isLoading={isSubmitting}>บันทึก</Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal isOpen={isViewModalOpen} onClose={() => { setIsViewModalOpen(false); setViewData(null); }} title="รายละเอียดการเบิกอะไหล่" size="xl">
+        {viewData && (
+          <div className="flex flex-col gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-gray-50 dark:bg-gray-800/50 p-4 rounded-lg">
+              <div>
+                <p className="text-sm text-text-muted">เลขที่เอกสาร</p>
+                <p className="font-medium text-text">{viewData.documentNo}</p>
+              </div>
+              <div>
+                <p className="text-sm text-text-muted">วันที่เบิก</p>
+                <p className="font-medium text-text">{format(new Date(viewData.requisitionDate), "dd/MM/yyyy HH:mm")}</p>
+              </div>
+              <div>
+                <p className="text-sm text-text-muted">สถานะ</p>
+                <div>
+                  {viewData.status === "approved" && <Badge variant="success">อนุมัติแล้ว</Badge>}
+                  {viewData.status === "rejected" && <Badge variant="danger">ไม่อนุมัติ</Badge>}
+                  {viewData.status === "pending" && <Badge variant="warning">รออนุมัติ</Badge>}
+                </div>
+              </div>
+              <div>
+                <p className="text-sm text-text-muted">ผู้เบิก</p>
+                <p className="font-medium text-text">{viewData.requester ? `${viewData.requester.firstName} ${viewData.requester.lastName}` : "-"}</p>
+              </div>
+              <div>
+                <p className="text-sm text-text-muted">รถที่เบิกใช้</p>
+                <p className="font-medium text-text">{viewData.vehicle ? viewData.vehicle.licensePlate : "-"}</p>
+              </div>
+              <div className="col-span-2 md:col-span-3">
+                <p className="text-sm text-text-muted">หมายเหตุ</p>
+                <p className="font-medium text-text">{viewData.remarks || "-"}</p>
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-lg font-semibold text-text mb-3 border-b border-border pb-2">รายการอะไหล่</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs text-text-muted uppercase bg-gray-50 dark:bg-gray-800/50">
+                    <tr>
+                      <th className="px-4 py-3 rounded-tl-lg">รหัสอะไหล่</th>
+                      <th className="px-4 py-3">ชื่ออะไหล่</th>
+                      <th className="px-4 py-3 text-right">จำนวน</th>
+                      <th className="px-4 py-3 text-right">ราคา/หน่วย</th>
+                      <th className="px-4 py-3 text-right rounded-tr-lg">รวม</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {viewData.items.map((item, idx) => {
+                      const partPrice = item.partItem ? Number(item.partItem.price) : 0;
+                      return (
+                        <tr key={idx} className="border-b border-border last:border-0">
+                          <td className="px-4 py-3 font-medium">{item.partItem?.partCode || "-"}</td>
+                          <td className="px-4 py-3">{item.partItem?.name || "-"}</td>
+                          <td className="px-4 py-3 text-right">{item.quantity}</td>
+                          <td className="px-4 py-3 text-right">฿{partPrice.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</td>
+                          <td className="px-4 py-3 text-right font-medium">฿{(item.quantity * partPrice).toLocaleString("th-TH", { minimumFractionDigits: 2 })}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {viewData.returns && viewData.returns.length > 0 && (
+              <div>
+                <h3 className="text-lg font-semibold text-text mb-3 border-b border-border pb-2">ประวัติการคืนอะไหล่</h3>
+                <div className="flex flex-col gap-4">
+                  {viewData.returns.map((ret, idx) => (
+                    <div key={idx} className="bg-white dark:bg-surface border border-border rounded-lg p-4 shadow-sm">
+                      <div className="flex justify-between items-center mb-3">
+                        <div>
+                          <p className="font-semibold text-primary">{ret.documentNo}</p>
+                          <p className="text-xs text-text-muted">{format(new Date(ret.returnDate), "dd/MM/yyyy HH:mm")}</p>
+                        </div>
+                      </div>
+                      <div className="bg-gray-50 dark:bg-gray-800/50 rounded p-3">
+                        <table className="w-full text-sm">
+                          <tbody>
+                            {ret.items.map((retItem, riIdx) => (
+                              <tr key={riIdx} className="border-b border-border/50 last:border-0">
+                                <td className="py-1.5 text-text-muted w-1/2">{retItem.partItem?.name || `Part ID: ${retItem.partItemId}`}</td>
+                                <td className="py-1.5 text-right font-medium">คืน {retItem.quantity} ชิ้น</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            <div className="mt-4 flex justify-end">
+              <Button type="button" variant="secondary" onClick={() => { setIsViewModalOpen(false); setViewData(null); }}>ปิด</Button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

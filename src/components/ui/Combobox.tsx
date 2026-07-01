@@ -14,6 +14,7 @@ interface ComboboxProps {
   placeholder?: string;
   className?: string;
   id?: string;
+  disabled?: boolean;
 }
 
 export default function Combobox({
@@ -25,6 +26,7 @@ export default function Combobox({
   placeholder = "Select...",
   className = "",
   id,
+  disabled = false,
 }: ComboboxProps) {
   const comboboxId = id || (label ? label.toLowerCase().replace(/\s+/g, "-") : undefined);
 
@@ -60,15 +62,18 @@ export default function Combobox({
       {label && <label htmlFor={comboboxId} className="text-[0.875rem] font-medium text-text">{label}</label>}
       <div
         className="relative"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => !disabled && setIsOpen(!isOpen)}
       >
         <div
           id={comboboxId}
-          className={`w-full flex items-center justify-between px-3 py-2 rounded-md border bg-surface text-text text-sm cursor-pointer transition-colors duration-200
-            ${error ? 'border-danger focus-within:border-danger focus-within:ring-2 focus-within:ring-danger/20' : 'border-border focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 hover:border-primary/80'}
+          className={`w-full flex items-center justify-between px-3 py-2 rounded-md border bg-surface text-text text-sm transition-colors duration-200
+            ${disabled ? 'opacity-50 cursor-not-allowed bg-gray-100 dark:bg-gray-800 border-border' : 'cursor-pointer'}
+            ${error && !disabled ? 'border-danger focus-within:border-danger focus-within:ring-2 focus-within:ring-danger/20' : ''}
+            ${!error && !disabled ? 'border-border focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 hover:border-primary/80' : ''}
             ${!selectedOption && !isOpen ? 'text-gray-400' : ''}`}
-          tabIndex={0}
+          tabIndex={disabled ? -1 : 0}
           onKeyDown={(e) => {
+            if (disabled) return;
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
               setIsOpen(!isOpen);

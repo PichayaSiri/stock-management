@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import Table, { ColumnDef } from "@/components/ui/Table";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
+import NumericInput from "@/components/ui/NumericInput";
 import Combobox from "@/components/ui/Combobox";
 import { format } from "date-fns";
 
@@ -33,6 +34,8 @@ export default function ReturnsPage() {
   const [meta, setMeta] = useState<Partial<PaginationMeta>>({});
   const [parts, setParts] = useState<{ id: number; partCode: string; name: string }[]>([]);
   const [employees, setEmployees] = useState<{ id: number; firstName: string; lastName: string }[]>([]);
+  const [requisitions, setRequisitions] = useState<{ id: number; documentNo: string; items: { partItemId: number; quantity: number }[] }[]>([]);
+  const [currentUser, setCurrentUser] = useState<{ id: number; firstName: string; lastName: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -70,10 +73,12 @@ export default function ReturnsPage() {
         if (value) params.append(`filter_${key}`, value);
       });
 
-      const [retRes, partRes, empRes] = await Promise.all([
+      const [retRes, partRes, empRes, reqRes, meRes] = await Promise.all([
         fetch(`/api/returns?${params.toString()}`),
         fetch("/api/parts?all=true"),
         fetch("/api/employees"),
+        fetch("/api/requisitions?filter_status=approved&limit=100"),
+        fetch("/api/auth/me"),
       ]);
 
       if (retRes.ok) {
@@ -81,13 +86,23 @@ export default function ReturnsPage() {
         setData(result.data || []);
         setMeta(result.meta || {});
       }
-      
+
       if (partRes.ok) {
         const partResult = await partRes.json();
         setParts(partResult.data || []);
       }
 
       if (empRes.ok) setEmployees(await empRes.json());
+
+      if (reqRes.ok) {
+        const reqResult = await reqRes.json();
+        setRequisitions(reqResult.data || []);
+      }
+
+      if (meRes.ok) {
+        const meResult = await meRes.json();
+        if (meResult.user) setCurrentUser(meResult.user);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -107,14 +122,21 @@ export default function ReturnsPage() {
 
     const errors: Record<string, string> = {};
     if (!formData.documentNo) errors.documentNo = "กรุณากรอกข้อมูล";
-    if (!formData.returnerId) errors.returnerId = "กรุณากรอกข้อมูล";
     if (!formData.receiverId) errors.receiverId = "กรุณากรอกข้อมูล";
+    if (!formData.requisitionId) errors.requisitionId = "กรุณาเลือกใบเบิก";
+
+    const selectedReq = requisitions.find(r => r.id.toString() === formData.requisitionId?.toString());
     
     let hasValidItem = false;
     retItems.forEach((item, idx) => {
       if (item.partItemId) {
+        const reqItem = selectedReq?.items.find(ri => ri.partItemId.toString() === item.partItemId?.toString());
+        const maxQuantity = reqItem ? reqItem.quantity : 0;
+        
         if (!item.quantity || item.quantity <= 0) {
           errors[`item_${idx}_quantity`] = "จำนวนไม่ถูกต้อง";
+        } else if (item.quantity > maxQuantity) {
+          errors[`item_${idx}_quantity`] = `ไม่เกิน ${maxQuantity}`;
         } else {
           hasValidItem = true;
         }
@@ -140,6 +162,7 @@ export default function ReturnsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
+          returnerId: currentUser ? currentUser.id.toString() : formData.returnerId,
           items: retItems.filter((i) => i.partItemId && i.quantity > 0),
         }),
       });
@@ -163,16 +186,16 @@ export default function ReturnsPage() {
 
   const columns: ColumnDef<ReturnData>[] = [
     { header: "เลขที่เอกสาร", key: "documentNo", sortable: true, filterable: true },
-    { 
-      header: "วันที่คืน", 
-      key: "returnDate", 
+    {
+      header: "วันที่คืน",
+      key: "returnDate",
       sortable: true,
-      cell: (item) => format(new Date(item.returnDate), "dd/MM/yyyy HH:mm") 
+      cell: (item) => format(new Date(item.returnDate), "dd/MM/yyyy HH:mm")
     },
-    { 
-      header: "ผู้คืน", 
-      key: "returner", 
-      cell: (item) => item.returner ? `${item.returner.firstName} ${item.returner.lastName}` : "-" 
+    {
+      header: "ผู้คืน",
+      key: "returner",
+      cell: (item) => item.returner ? `${item.returner.firstName} ${item.returner.lastName}` : "-"
     },
     {
       header: "จำนวนรายการ",
@@ -260,18 +283,15 @@ export default function ReturnsPage() {
         )}
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="ดำเนินการคืน">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="ดำเนินการคืน" size="lg">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {error && <div className="text-danger font-medium text-sm">{error}</div>}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
             <Input label="เลขที่เอกสาร *" required error={formErrors.documentNo} value={formData.documentNo} onChange={(e) => setFormData({ ...formData, documentNo: e.target.value })} />
-            <Combobox
+            <Input
               label="ผู้คืน *"
-              error={formErrors.returnerId}
-              value={formData.returnerId?.toString() || ""}
-              onChange={(val) => setFormData({ ...formData, returnerId: val.toString() })}
-              options={employees.map((e) => ({ value: e.id.toString(), label: `${e.firstName} ${e.lastName}` }))}
-              placeholder="เลือกผู้คืน..."
+              value={currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : formData.returnerId}
+              disabled
             />
           </div>
 
@@ -284,44 +304,89 @@ export default function ReturnsPage() {
               options={employees.map((e) => ({ value: e.id.toString(), label: `${e.firstName} ${e.lastName}` }))}
               placeholder="เลือกผู้รับคืน..."
             />
-            <Input label="รหัสใบเบิก (ไม่บังคับ)" value={formData.requisitionId} onChange={(e) => setFormData({ ...formData, requisitionId: e.target.value })} />
+            <Combobox
+              label="อ้างอิงใบเบิก *"
+              error={formErrors.requisitionId}
+              value={formData.requisitionId?.toString() || ""}
+              onChange={(val) => {
+                setFormData({ ...formData, requisitionId: val.toString() });
+                setRetItems([{ partItemId: "", quantity: 1 }]);
+              }}
+              options={requisitions.map((r) => ({ value: r.id.toString(), label: r.documentNo }))}
+              placeholder="เลือกใบเบิก (เฉพาะที่อนุมัติแล้ว)..."
+            />
           </div>
+
+          {formData.requisitionId && (
+            <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-800 rounded-lg p-4">
+              <h4 className="text-sm font-semibold text-blue-800 dark:text-blue-300 mb-3">รายการอะไหล่ที่เบิกในเอกสารอ้างอิง</h4>
+              <div className="flex flex-col gap-2">
+                {(() => {
+                  const req = requisitions.find(r => r.id.toString() === formData.requisitionId?.toString());
+                  if (!req || !req.items || req.items.length === 0) return <p className="text-sm text-text-muted">ไม่พบรายการอะไหล่</p>;
+                  return req.items.map((reqItem, idx) => {
+                    const part = parts.find(p => p.id === reqItem.partItemId);
+                    return (
+                      <div key={idx} className="flex justify-between items-center text-sm border-b border-blue-100 dark:border-blue-800/50 last:border-0 pb-2 last:pb-0">
+                        <span className="text-text">{part ? `${part.partCode} - ${part.name}` : `รหัสอะไหล่: ${reqItem.partItemId}`}</span>
+                        <span className="font-medium text-text">เบิก {reqItem.quantity} ชิ้น</span>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          )}
 
           <div style={{ padding: "16px", backgroundColor: "var(--color-background)", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", display: "flex", flexDirection: "column", gap: "12px" }}>
             <h3>รายการอะไหล่ที่คืน</h3>
-            {retItems.map((item, index) => (
-              <div key={index} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <div style={{ flex: 1 }}>
-                  <Combobox
-                    value={item.partItemId?.toString() || ""}
-                    error={formErrors[`item_${index}_partItemId`]}
-                    onChange={(val) => {
-                      const newItems = [...retItems];
-                      newItems[index].partItemId = val.toString();
-                      setRetItems(newItems);
-                    }}
-                    options={parts.map((p) => ({ value: p.id.toString(), label: `${p.partCode} - ${p.name}` }))}
-                    placeholder="ค้นหาหรือเลือกอะไหล่..."
-                  />
+            {retItems.map((item, index) => {
+              const selectedReq = requisitions.find(r => r.id.toString() === formData.requisitionId?.toString());
+              const availableParts = selectedReq
+                ? parts.filter(p => selectedReq.items.some(ri => ri.partItemId === p.id))
+                : [];
+
+              const reqItem = selectedReq?.items.find(ri => ri.partItemId.toString() === item.partItemId?.toString());
+              const maxQuantity = reqItem ? reqItem.quantity : undefined;
+
+              return (
+                <div key={index} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <div style={{ flex: 1 }}>
+                    <Combobox
+                      value={item.partItemId?.toString() || ""}
+                      error={formErrors[`item_${index}_partItemId`]}
+                      onChange={(val) => {
+                        const newItems = [...retItems];
+                        newItems[index].partItemId = val.toString();
+                        setRetItems(newItems);
+                      }}
+                      options={availableParts.map((p) => ({ value: p.id.toString(), label: `${p.partCode} - ${p.name}` }))}
+                      placeholder="ค้นหาหรือเลือกอะไหล่..."
+                      disabled={!formData.requisitionId}
+                    />
+                  </div>
+                  <div style={{ width: "100px" }}>
+                    <NumericInput
+                      placeholder="จำนวน"
+                      required
+                      error={formErrors[`item_${index}_quantity`]}
+                      min="1"
+                      max={maxQuantity}
+                      allowDecimals={false}
+                      value={item.quantity}
+                      onChange={(val) => {
+                        const newItems = [...retItems];
+                        newItems[index].quantity = Number(val);
+                        setRetItems(newItems);
+                      }}
+                      disabled={!formData.requisitionId}
+                    />
+                  </div>
+                  <Button type="button" variant="danger" onClick={() => setRetItems(retItems.filter((_, i) => i !== index))}>X</Button>
                 </div>
-                <Input
-                  type="number"
-                  placeholder="จำนวน"
-                  required
-                  error={formErrors[`item_${index}_quantity`]}
-                  min="1"
-                  value={item.quantity}
-                  onChange={(e) => {
-                    const newItems = [...retItems];
-                    newItems[index].quantity = Number(e.target.value);
-                    setRetItems(newItems);
-                  }}
-                  style={{ width: "100px" }}
-                />
-                <Button type="button" variant="danger" onClick={() => setRetItems(retItems.filter((_, i) => i !== index))}>X</Button>
-              </div>
-            ))}
-            <Button type="button" variant="secondary" onClick={() => setRetItems([...retItems, { partItemId: "", quantity: 1 }])}>+ เพิ่มรายการ</Button>
+              );
+            })}
+            <Button type="button" variant="secondary" onClick={() => setRetItems([...retItems, { partItemId: "", quantity: 1 }])} disabled={!formData.requisitionId}>+ เพิ่มรายการ</Button>
           </div>
 
           <Input label="หมายเหตุ" value={formData.remarks} onChange={(e) => setFormData({ ...formData, remarks: e.target.value })} />

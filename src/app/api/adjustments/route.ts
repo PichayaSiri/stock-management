@@ -77,7 +77,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { documentNo, partItemId, adjusterId, newQuantity, reason } = body;
+    const { documentNo, partItemId, adjusterId, newQuantity, newPrice, reason } = body;
 
     if (!documentNo || !partItemId || !adjusterId || newQuantity === undefined) {
       return NextResponse.json({ message: "Invalid data" }, { status: 400 });
@@ -97,12 +97,19 @@ export async function POST(request: Request) {
         partItemId: pId,
         oldQuantity: currentPart.quantity,
         newQuantity: nQty,
+        oldPrice: currentPart.price,
+        newPrice: newPrice !== undefined ? String(newPrice) : currentPart.price,
         reason,
       })
       .returning();
 
-    // Update stock
-    await db.update(partItems).set({ quantity: nQty }).where(eq(partItems.id, pId));
+    // Update stock and price
+    await db.update(partItems)
+      .set({ 
+        quantity: nQty,
+        ...(newPrice !== undefined && { price: String(newPrice) })
+      })
+      .where(eq(partItems.id, pId));
 
     return NextResponse.json(newAdj[0], { status: 201 });
   } catch (error: unknown) {

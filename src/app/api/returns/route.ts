@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { documentNo, returnerId, receiverId, requisitionId, remarks, items } = body;
 
-    if (!documentNo || !items || items.length === 0 || !returnerId || !receiverId) {
+    if (!documentNo || !items || items.length === 0 || !returnerId || !receiverId || !requisitionId) {
       return NextResponse.json({ message: "Invalid data" }, { status: 400 });
     }
 
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
         documentNo,
         returnerId: Number(returnerId),
         receiverId: Number(receiverId),
-        requisitionId: requisitionId ? Number(requisitionId) : null,
+        requisitionId: Number(requisitionId),
         remarks,
       })
       .returning();

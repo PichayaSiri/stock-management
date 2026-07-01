@@ -51,6 +51,15 @@ export async function GET(request: Request) {
             partItem: true,
           },
         },
+        returns: {
+          with: {
+            items: {
+              with: {
+                partItem: true,
+              }
+            }
+          }
+        }
       },
       orderBy: orderByClause,
       limit,
