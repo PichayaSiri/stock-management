@@ -345,7 +345,7 @@ export default function RequisitionsPage() {
         });
         setReqItems([{ partItemId: "", quantity: 1 }]);
         setFormErrors({});
-      }} title={editingId ? "แก้ไขรายการเบิก" : "สร้างรายการเบิก"} size="lg">
+      }} title={editingId ? "แก้ไขรายการเบิก" : "สร้างรายการเบิก"} size="xl">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {error && <div className="text-danger font-medium text-sm">{error}</div>}
           <div className="flex flex-col md:grid md:grid-cols-2 gap-4">

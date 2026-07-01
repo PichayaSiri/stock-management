@@ -41,6 +41,11 @@ const fetcher = (url: string) => fetch(url).then(res => {
   return res.json();
 });
 
+const currencyFormatter = new Intl.NumberFormat('th-TH', {
+  style: 'currency',
+  currency: 'THB'
+});
+
 export default function PartsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -143,9 +148,9 @@ export default function PartsPage() {
   };
 
   const columns: ColumnDef<PartItem>[] = [
-    { 
-      header: "รูป", 
-      key: "imageUrl", 
+    {
+      header: "รูป",
+      key: "imageUrl",
       cell: (item) => item.imageUrl ? (
         <img src={item.imageUrl} alt={item.name} className="w-10 h-10 rounded object-cover" />
       ) : (
@@ -172,15 +177,21 @@ export default function PartsPage() {
         );
       },
     },
-    { header: "ราคา", key: "price", align: "right", sortable: true, cell: (item) => `฿${item.price}` },
+    {
+      header: "ราคา",
+      key: "price",
+      align: "right",
+      sortable: true,
+      cell: (item) => currencyFormatter.format(Number(item.price))
+    },
     {
       header: "จัดการ",
       key: "actions",
       align: "center",
       cell: (item) => (
-        <ActionButtons 
-          onEdit={() => handleEdit(item)} 
-          onDelete={() => setConfirmState({ isOpen: true, action: "delete", targetId: item.id })} 
+        <ActionButtons
+          onEdit={() => handleEdit(item)}
+          onDelete={() => setConfirmState({ isOpen: true, action: "delete", targetId: item.id })}
         />
       ),
     },
@@ -261,7 +272,7 @@ export default function PartsPage() {
             </div>
             <div>
               <p className="text-sm font-medium text-text-muted">มูลค่ารวม</p>
-              <h3 className="text-2xl font-bold text-text mt-1">฿{totalValue.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</h3>
+              <h3 className="text-2xl font-bold text-text mt-1">{currencyFormatter.format(totalValue)}</h3>
             </div>
           </div>
         </div>
@@ -324,9 +335,9 @@ export default function PartsPage() {
             control={form.control}
             name="imageUrl"
             render={({ field }) => (
-              <FileUpload 
-                label="รูปภาพอะไหล่ (ไม่บังคับ)" 
-                onUploadComplete={(url) => field.onChange(url)} 
+              <FileUpload
+                label="รูปภาพอะไหล่ (ไม่บังคับ)"
+                onUploadComplete={(url) => field.onChange(url)}
                 initialImage={field.value || ""}
               />
             )}
