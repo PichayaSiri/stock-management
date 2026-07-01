@@ -5,14 +5,33 @@ import Button from "@/components/ui/Button";
 import Table, { ColumnDef } from "@/components/ui/Table";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
+import NumericInput from "@/components/ui/NumericInput";
 import Combobox from "@/components/ui/Combobox";
 import { format } from "date-fns";
 
 export default function ReceivesPage() {
-  const [data, setData] = useState<any[]>([]);
-  const [meta, setMeta] = useState<any>({});
-  const [parts, setParts] = useState<any[]>([]);
-  const [employees, setEmployees] = useState<any[]>([]);
+  interface ReceiveData {
+    id: number;
+    documentNo: string;
+    receiveDate: string | Date;
+    supplierName: string | null;
+    poNumber: string | null;
+    receiver: { firstName: string; lastName: string } | null;
+    items: { id: number }[];
+  }
+
+  interface PaginationMeta {
+    totalPages: number;
+    stats?: {
+      totalReceives: number;
+      totalItemsReceived: number;
+    };
+  }
+
+  const [data, setData] = useState<ReceiveData[]>([]);
+  const [meta, setMeta] = useState<Partial<PaginationMeta>>({});
+  const [parts, setParts] = useState<{ id: number; partCode: string; name: string; price: string }[]>([]);
+  const [employees, setEmployees] = useState<{ id: number; firstName: string; lastName: string }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -32,7 +51,16 @@ export default function ReceivesPage() {
     remarks: "",
   });
 
-  const [reqItems, setReqItems] = useState([{ partItemId: "", quantity: 1, unitPrice: 0 }]);
+  interface ReqItem {
+    isNew: boolean;
+    partItemId: string;
+    partCode: string;
+    name: string;
+    unit: string;
+    quantity: number;
+    unitPrice: number;
+  }
+  const [reqItems, setReqItems] = useState<ReqItem[]>([{ isNew: false, partItemId: "", partCode: "", name: "", unit: "ชิ้น", quantity: 1, unitPrice: 0 }]);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -60,12 +88,12 @@ export default function ReceivesPage() {
         setData(result.data || []);
         setMeta(result.meta || {});
       }
-      
+
       if (partRes.ok) {
         const partResult = await partRes.json();
         setParts(partResult.data || []);
       }
-      
+
       if (empRes.ok) setEmployees(await empRes.json());
     } catch (err) {
       console.error(err);
@@ -87,10 +115,16 @@ export default function ReceivesPage() {
     const errors: Record<string, string> = {};
     if (!formData.documentNo) errors.documentNo = "กรุณากรอกข้อมูล";
     if (!formData.receiverId) errors.receiverId = "กรุณากรอกข้อมูล";
-    
+
     let hasValidItem = false;
     reqItems.forEach((item, idx) => {
-      if (item.partItemId) {
+      if (item.isNew) {
+        if (!item.partCode) errors[`item_${idx}_partCode`] = "กรุณากรอกรหัส";
+        if (!item.name) errors[`item_${idx}_name`] = "กรุณากรอกชื่อ";
+        if (!item.unit) errors[`item_${idx}_unit`] = "กรุณากรอกหน่วย";
+        if (!item.quantity || item.quantity <= 0) errors[`item_${idx}_quantity`] = "จำนวนไม่ถูกต้อง";
+        if (!errors[`item_${idx}_partCode`] && !errors[`item_${idx}_name`]) hasValidItem = true;
+      } else if (item.partItemId) {
         if (!item.quantity || item.quantity <= 0) {
           errors[`item_${idx}_quantity`] = "จำนวนไม่ถูกต้อง";
         } else {
@@ -100,7 +134,7 @@ export default function ReceivesPage() {
     });
 
     if (!hasValidItem && reqItems.length > 0) {
-      errors[`item_0_partItemId`] = "กรุณาเลือกอย่างน้อย 1 รายการ";
+      errors[`item_0_partItemId`] = "กรุณาเลือกหรือสร้างอย่างน้อย 1 รายการ";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -117,7 +151,7 @@ export default function ReceivesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
-          items: reqItems.filter((i) => i.partItemId && i.quantity > 0),
+          items: reqItems.filter((i) => (i.isNew && i.partCode && i.name) || (!i.isNew && i.partItemId && i.quantity > 0)),
         }),
       });
 
@@ -126,7 +160,7 @@ export default function ReceivesPage() {
         setIsModalOpen(false);
         setFormErrors({});
         setFormData({ documentNo: `REC-${Date.now()}`, supplierName: "", poNumber: "", receiverId: "", remarks: "" });
-        setReqItems([{ partItemId: "", quantity: 1, unitPrice: 0 }]);
+        setReqItems([{ isNew: false, partItemId: "", partCode: "", name: "", unit: "ชิ้น", quantity: 1, unitPrice: 0 }]);
       } else {
         alert("สร้างรายการรับเข้าไม่สำเร็จ");
       }
@@ -137,20 +171,20 @@ export default function ReceivesPage() {
     }
   };
 
-  const columns: ColumnDef<any>[] = [
+  const columns: ColumnDef<ReceiveData>[] = [
     { header: "เลขที่เอกสาร", key: "documentNo", sortable: true, filterable: true },
-    { 
-      header: "วันที่รับเข้า", 
-      key: "receiveDate", 
+    {
+      header: "วันที่รับเข้า",
+      key: "receiveDate",
       sortable: true,
-      cell: (item) => format(new Date(item.receiveDate), "dd/MM/yyyy HH:mm") 
+      cell: (item) => format(new Date(item.receiveDate), "dd/MM/yyyy HH:mm")
     },
     { header: "ผู้ผลิต/ซัพพลายเออร์", key: "supplierName", sortable: true, filterable: true },
     { header: "เลขที่ PO", key: "poNumber", sortable: true, filterable: true },
-    { 
-      header: "ผู้รับ", 
-      key: "receiver", 
-      cell: (item) => item.receiver ? `${item.receiver.firstName} ${item.receiver.lastName}` : "-" 
+    {
+      header: "ผู้รับ",
+      key: "receiver",
+      cell: (item) => item.receiver ? `${item.receiver.firstName} ${item.receiver.lastName}` : "-"
     },
     {
       header: "จำนวนรายการ",
@@ -238,11 +272,11 @@ export default function ReceivesPage() {
         )}
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="รับเข้าอะไหล่">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="รับเข้าอะไหล่" size="lg">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+          <div className="flex flex-col md:grid md:grid-cols-2 gap-4">
             <Input label="เลขที่เอกสาร *" required error={formErrors.documentNo} value={formData.documentNo} onChange={(e) => setFormData({ ...formData, documentNo: e.target.value })} />
-            <Input label="เลขที่ PO" value={formData.poNumber} onChange={(e) => setFormData({ ...formData, poNumber: e.target.value })} />
+            <Input label="เลขที่ใบสั่งซื้อ (PO)" value={formData.poNumber} onChange={(e) => setFormData({ ...formData, poNumber: e.target.value })} />
             <Input label="ผู้ผลิต/ซัพพลายเออร์" value={formData.supplierName} onChange={(e) => setFormData({ ...formData, supplierName: e.target.value })} />
             <Combobox
               label="ผู้รับเข้า *"
@@ -254,59 +288,138 @@ export default function ReceivesPage() {
             />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-            <Input label="ผู้จัดจำหน่าย" value={formData.supplierName} onChange={(e) => setFormData({ ...formData, supplierName: e.target.value })} />
-            <Input label="เลขที่ใบสั่งซื้อ (PO)" value={formData.poNumber} onChange={(e) => setFormData({ ...formData, poNumber: e.target.value })} />
-          </div>
-
-          <div style={{ padding: "16px", backgroundColor: "var(--color-background)", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)", display: "flex", flexDirection: "column", gap: "12px" }}>
-            <h3>รายการอะไหล่ที่รับเข้า</h3>
+          <div className="flex flex-col gap-3 mt-2 border border-border rounded-lg p-4 bg-gray-50/30">
+            <h3 className="font-semibold text-text">รายการอะไหล่ที่รับเข้า</h3>
             {reqItems.map((item, index) => (
-              <div key={index} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <div style={{ flex: 1 }}>
-                  <Combobox
-                    value={item.partItemId?.toString() || ""}
-                    error={formErrors[`item_${index}_partItemId`]}
-                    onChange={(val) => {
-                      const newItems = [...reqItems];
-                      newItems[index].partItemId = val.toString();
-                      setReqItems(newItems);
-                    }}
-                    options={parts.map((p) => ({ value: p.id.toString(), label: `${p.partCode} - ${p.name}` }))}
-                    placeholder="ค้นหาหรือเลือกอะไหล่..."
-                  />
+              <div key={index} className="flex flex-col gap-3 pb-4 border-b border-border last:border-0 last:pb-0">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm font-medium text-text-muted">รายการที่ {index + 1}</span>
+                  <div className="flex items-center gap-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const newItems = [...reqItems];
+                        newItems[index].isNew = !newItems[index].isNew;
+                        setReqItems(newItems);
+                      }}
+                      className="text-sm text-primary hover:underline font-medium"
+                    >
+                      {item.isNew ? "กลับไปเลือกอะไหล่ที่มีอยู่" : "+ สร้างอะไหล่ใหม่"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReqItems(reqItems.filter((_, i) => i !== index))}
+                      className="text-danger hover:text-danger/80"
+                      title="ลบรายการ"
+                    >
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    </button>
+                  </div>
                 </div>
-                <Input
-                  type="number"
-                  placeholder="จำนวน"
-                  required
-                  error={formErrors[`item_${index}_quantity`]}
-                  min="1"
-                  value={item.quantity}
-                  onChange={(e) => {
-                    const newItems = [...reqItems];
-                    newItems[index].quantity = Number(e.target.value);
-                    setReqItems(newItems);
-                  }}
-                  style={{ width: "80px" }}
-                />
-                <Input
-                  type="number"
-                  placeholder="ราคา/หน่วย"
-                  min="0"
-                  step="0.01"
-                  value={item.unitPrice}
-                  onChange={(e) => {
-                    const newItems = [...reqItems];
-                    newItems[index].unitPrice = Number(e.target.value);
-                    setReqItems(newItems);
-                  }}
-                  style={{ width: "100px" }}
-                />
-                <Button type="button" variant="danger" onClick={() => setReqItems(reqItems.filter((_, i) => i !== index))}>X</Button>
+
+                <div className="grid grid-cols-2 md:grid-cols-6 gap-3 items-start">
+                  {item.isNew ? (
+                    <>
+                      <div className={`col-span-2 md:col-span-2 ${index > 0 ? "md:[&_label]:hidden" : ""}`}>
+                        <Input
+                          label={index === 0 ? "รหัสสินค้า *" : undefined}
+                          placeholder={index !== 0 ? "รหัสสินค้า" : undefined}
+                          value={item.partCode}
+                          error={formErrors[`item_${index}_partCode`]}
+                          onChange={(e) => {
+                            const newItems = [...reqItems];
+                            newItems[index].partCode = e.target.value;
+                            setReqItems(newItems);
+                          }}
+                        />
+                      </div>
+                      <div className={`col-span-2 md:col-span-2 ${index > 0 ? "md:[&_label]:hidden" : ""}`}>
+                        <Input
+                          label={index === 0 ? "ชื่อสินค้า *" : undefined}
+                          placeholder={index !== 0 ? "ชื่อสินค้า" : undefined}
+                          value={item.name}
+                          error={formErrors[`item_${index}_name`]}
+                          onChange={(e) => {
+                            const newItems = [...reqItems];
+                            newItems[index].name = e.target.value;
+                            setReqItems(newItems);
+                          }}
+                        />
+                      </div>
+                      <div className={`col-span-2 md:col-span-2 ${index > 0 ? "md:[&_label]:hidden" : ""}`}>
+                        <Input
+                          label={index === 0 ? "หน่วย (เช่น ชิ้น) *" : undefined}
+                          placeholder={index !== 0 ? "หน่วย" : undefined}
+                          value={item.unit}
+                          error={formErrors[`item_${index}_unit`]}
+                          onChange={(e) => {
+                            const newItems = [...reqItems];
+                            newItems[index].unit = e.target.value;
+                            setReqItems(newItems);
+                          }}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <div className={`col-span-2 md:col-span-4 ${index > 0 ? "md:[&_label]:hidden" : ""}`}>
+                      <Combobox
+                        label={index === 0 ? "ชื่อสินค้า/อะไหล่ *" : undefined}
+                        value={item.partItemId?.toString() || ""}
+                        error={formErrors[`item_${index}_partItemId`]}
+                        onChange={(val) => {
+                          const newItems = [...reqItems];
+                          newItems[index].partItemId = val.toString();
+
+                          // ดึงราคาเก่ามาแสดงเป็นค่าเริ่มต้น
+                          const selectedPart = parts.find((p) => p.id.toString() === val.toString());
+                          if (selectedPart) {
+                            newItems[index].unitPrice = Number(selectedPart.price) || 0;
+                          }
+
+                          setReqItems(newItems);
+                        }}
+                        options={parts.map((p) => ({ value: p.id.toString(), label: `${p.partCode} - ${p.name}` }))}
+                        placeholder="ค้นหาหรือเลือกอะไหล่..."
+                      />
+                    </div>
+                  )}
+
+                  <div className={`col-span-1 md:col-span-1 ${index > 0 ? "md:[&_label]:hidden" : ""}`}>
+                    <NumericInput
+                      label={index === 0 ? "จำนวน *" : undefined}
+                      placeholder={index !== 0 ? "จำนวน" : undefined}
+                      required
+                      error={formErrors[`item_${index}_quantity`]}
+                      min="1"
+                      allowDecimals={false}
+                      value={item.quantity}
+                      onChange={(val) => {
+                        const newItems = [...reqItems];
+                        newItems[index].quantity = Number(val);
+                        setReqItems(newItems);
+                      }}
+                    />
+                  </div>
+                  <div className={`col-span-1 md:col-span-1 ${index > 0 ? "md:[&_label]:hidden" : ""}`}>
+                    <NumericInput
+                      label={index === 0 ? "ราคา/หน่วย *" : undefined}
+                      placeholder={index !== 0 ? "ราคา/หน่วย" : undefined}
+                      min="0"
+                      allowDecimals={true}
+                      value={item.unitPrice}
+                      onChange={(val) => {
+                        const newItems = [...reqItems];
+                        newItems[index].unitPrice = Number(val);
+                        setReqItems(newItems);
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
             ))}
-            <Button type="button" variant="secondary" onClick={() => setReqItems([...reqItems, { partItemId: "", quantity: 1, unitPrice: 0 }])}>+ เพิ่มรายการ</Button>
+            <Button type="button" variant="secondary" onClick={() => setReqItems([...reqItems, { isNew: false, partItemId: "", partCode: "", name: "", unit: "ชิ้น", quantity: 1, unitPrice: 0 }])} className="self-start">
+              + เพิ่มรายการ
+            </Button>
           </div>
 
           <Input label="หมายเหตุ" value={formData.remarks} onChange={(e) => setFormData({ ...formData, remarks: e.target.value })} />

@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       if (key.startsWith("filter_") && value) {
         const columnKey = key.replace("filter_", "");
         if (returns[columnKey as keyof typeof returns]) {
-          conditions.push(ilike(returns[columnKey as keyof typeof returns] as any, `%${value}%`));
+          conditions.push(ilike(returns[columnKey as keyof typeof returns] as import("drizzle-orm").AnyColumn, `%${value}%`));
         }
       }
     }
@@ -34,8 +34,8 @@ export async function GET(request: Request) {
     let orderByClause = [desc(returns.createdAt)];
     if (sortBy && returns[sortBy as keyof typeof returns]) {
       orderByClause = sortOrder === "asc" 
-        ? [asc(returns[sortBy as keyof typeof returns] as any)]
-        : [desc(returns[sortBy as keyof typeof returns] as any)];
+        ? [asc(returns[sortBy as keyof typeof returns] as import("drizzle-orm").AnyColumn)]
+        : [desc(returns[sortBy as keyof typeof returns] as import("drizzle-orm").AnyColumn)];
     }
 
     const countResult = await db.select({ count: sql<number>`count(*)::int` }).from(returns).where(whereClause);
@@ -54,7 +54,7 @@ export async function GET(request: Request) {
         (SELECT COUNT(*) FROM returns)::int as "totalReturns",
         COALESCE((SELECT SUM(quantity) FROM return_items), 0)::int as "totalItemsReturned"
     `);
-    const stats = statsResult.rows[0] as any || { totalReturns: 0, totalItemsReturned: 0 };
+    const stats = (statsResult.rows[0] as Record<string, unknown>) || { totalReturns: 0, totalItemsReturned: 0 };
 
     return NextResponse.json({
       data,
@@ -116,8 +116,8 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(newReturn[0], { status: 201 });
-  } catch (error: any) {
-    if (error.code === "23505") {
+  } catch (error: unknown) {
+    if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "Document No already exists" }, { status: 409 });
     }
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });

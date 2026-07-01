@@ -39,9 +39,13 @@ export default function FileUpload({ label = "Upload Image", initialImage, onUpl
       const data = await res.json();
       onUploadComplete(data.imageUrl);
       setPreviewUrl(data.imageUrl); // Update preview with actual server URL
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setError(err.message || "Failed to upload image.");
+      if (err instanceof Error) {
+        setError(err.message || "Failed to upload image.");
+      } else {
+        setError("Failed to upload image.");
+      }
       setPreviewUrl(initialImage || null); // Revert on failure
     } finally {
       setIsUploading(false);

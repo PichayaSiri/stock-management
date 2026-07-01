@@ -9,6 +9,7 @@ import NumericInput from "@/components/ui/NumericInput";
 import Badge from "@/components/ui/Badge";
 import FileUpload from "@/components/ui/FileUpload";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import ActionButtons from "@/components/ui/ActionButtons";
 
 interface PartItem {
   id: number;
@@ -23,8 +24,17 @@ interface PartItem {
 }
 
 export default function PartsPage() {
+  interface PaginationMeta {
+    totalPages: number;
+    stats?: {
+      totalParts: number;
+      lowStockParts: number;
+      totalValue: number;
+    };
+  }
+
   const [parts, setParts] = useState<PartItem[]>([]);
-  const [meta, setMeta] = useState<any>({});
+  const [meta, setMeta] = useState<Partial<PaginationMeta>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -155,12 +165,12 @@ export default function PartsPage() {
         });
         setConfirmState({ isOpen: false, action: null, targetId: null });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (confirmState.action === "delete") {
-        alert(err.message);
+        if (err instanceof Error) alert(err.message);
         setConfirmState({ isOpen: false, action: null, targetId: null });
       } else {
-        setError(err.message);
+        if (err instanceof Error) setError(err.message);
         setConfirmState({ isOpen: false, action: null, targetId: null });
       }
     } finally {
@@ -168,7 +178,7 @@ export default function PartsPage() {
     }
   };
 
-  const columns: ColumnDef<any>[] = [
+  const columns: ColumnDef<PartItem>[] = [
     { 
       header: "รูป", 
       key: "imageUrl", 
@@ -182,7 +192,7 @@ export default function PartsPage() {
     },
     { header: "รหัส", key: "partCode", sortable: true, filterable: true },
     { header: "ชื่ออะไหล่", key: "name", sortable: true, filterable: true },
-    { header: "หมวดหมู่", key: "category", cell: (item) => item.category?.name, filterable: true },
+    { header: "หมวดหมู่", key: "category", filterable: true },
     {
       header: "จำนวน",
       key: "quantity",
@@ -204,22 +214,10 @@ export default function PartsPage() {
       key: "actions",
       align: "center",
       cell: (item) => (
-        <div className="flex gap-1 justify-center">
-          <button
-            onClick={() => handleEdit(item)}
-            className="p-1.5 text-gray-500 hover:text-primary hover:bg-primary/10 rounded transition-colors"
-            title="แก้ไข"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-          </button>
-          <button
-            onClick={() => setConfirmState({ isOpen: true, action: "delete", targetId: item.id })}
-            className="p-1.5 text-gray-500 hover:text-danger hover:bg-danger/10 rounded transition-colors"
-            title="ลบ"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-          </button>
-        </div>
+        <ActionButtons 
+          onEdit={() => handleEdit(item)} 
+          onDelete={() => setConfirmState({ isOpen: true, action: "delete", targetId: item.id })} 
+        />
       ),
     },
   ];
@@ -244,7 +242,7 @@ export default function PartsPage() {
     setIsModalOpen(true);
   };
 
-  const handleEdit = (part: any) => {
+  const handleEdit = (part: PartItem) => {
     setEditingId(part.id);
     setFormErrors({});
     setFormData({

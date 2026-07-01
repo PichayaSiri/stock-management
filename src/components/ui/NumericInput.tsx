@@ -12,18 +12,25 @@ const NumericInput = forwardRef<HTMLInputElement, NumericInputProps>(
   ({ label, error, allowDecimals = false, value, onChange, className = "", id, onBlur, ...props }, ref) => {
     const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, "-") : undefined);
     
+    const formatWithCommas = (val: string) => {
+      if (!val) return "";
+      const parts = val.split(".");
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      return parts.join(".");
+    };
+
     // Internal state to manage display value while typing
-    const [displayValue, setDisplayValue] = useState(value !== undefined ? String(value) : "");
+    const [displayValue, setDisplayValue] = useState(value !== undefined ? formatWithCommas(String(value)) : "");
 
     // Sync external value changes
     useEffect(() => {
       if (value !== undefined) {
-        setDisplayValue(String(value));
+        setDisplayValue(formatWithCommas(String(value)));
       }
     }, [value]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      let inputValue = e.target.value;
+      let inputValue = e.target.value.replace(/,/g, ""); // Remove commas for processing
       
       // Filter out invalid characters based on allowDecimals
       if (allowDecimals) {
@@ -42,21 +49,21 @@ const NumericInput = forwardRef<HTMLInputElement, NumericInputProps>(
         inputValue = inputValue.replace(/[^0-9]/g, "");
       }
 
-      setDisplayValue(inputValue);
+      setDisplayValue(formatWithCommas(inputValue));
       if (onChange) {
         onChange(inputValue);
       }
     };
 
     const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
-      let finalValue = displayValue;
-      if (allowDecimals && finalValue) {
-        const parsed = parseFloat(finalValue);
+      let rawValue = displayValue.replace(/,/g, "");
+      if (allowDecimals && rawValue) {
+        const parsed = parseFloat(rawValue);
         if (!isNaN(parsed)) {
-          finalValue = parsed.toFixed(2);
-          setDisplayValue(finalValue);
-          if (onChange && finalValue !== displayValue) {
-            onChange(finalValue);
+          rawValue = parsed.toFixed(2);
+          setDisplayValue(formatWithCommas(rawValue));
+          if (onChange && rawValue !== displayValue.replace(/,/g, "")) {
+            onChange(rawValue);
           }
         }
       }
@@ -76,7 +83,7 @@ const NumericInput = forwardRef<HTMLInputElement, NumericInputProps>(
           value={displayValue}
           onChange={handleChange}
           onBlur={handleBlur}
-          className={`w-full px-3 py-2 rounded-md border bg-surface text-text text-sm outline-none transition-colors duration-200 placeholder:text-gray-400 
+          className={`w-full px-3 py-2 rounded-md border bg-surface text-text text-right text-sm outline-none transition-colors duration-200 placeholder:text-gray-400 
             ${error ? 'border-danger focus:border-danger focus:ring-2 focus:ring-danger/20' : 'border-border focus:border-primary focus:ring-2 focus:ring-primary/20 hover:border-primary/80'}`}
           {...props}
         />

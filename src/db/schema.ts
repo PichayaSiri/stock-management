@@ -280,3 +280,16 @@ export const adjustmentsRelations = relations(adjustments, ({ one }) => ({
     references: [partItems.id],
   }),
 }));
+
+// --- Types ---
+export type Role = typeof roles.$inferSelect;
+export type Employee = typeof employees.$inferSelect;
+export type Vehicle = typeof vehicles.$inferSelect;
+export type PartItem = typeof partItems.$inferSelect;
+export type Receive = typeof receives.$inferSelect;
+export type ReceiveItem = typeof receiveItems.$inferSelect;
+export type Requisition = typeof requisitions.$inferSelect;
+export type RequisitionItem = typeof requisitionItems.$inferSelect;
+export type ReturnDoc = typeof returns.$inferSelect; // Return is a reserved keyword
+export type ReturnItem = typeof returnItems.$inferSelect;
+export type Adjustment = typeof adjustments.$inferSelect;

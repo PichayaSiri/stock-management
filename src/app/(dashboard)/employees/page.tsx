@@ -8,10 +8,20 @@ import Combobox from "@/components/ui/Combobox";
 import Badge from "@/components/ui/Badge";
 import FileUpload from "@/components/ui/FileUpload";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import ActionButtons from "@/components/ui/ActionButtons";
 
 export default function EmployeesPage() {
-  const [data, setData] = useState<any[]>([]);
-  const [roles, setRoles] = useState<any[]>([]);
+  interface EmployeeData {
+    id: number;
+    username: string;
+    firstName: string;
+    lastName: string;
+    roleId: number | null;
+    imageUrl: string | null;
+    role: { name: string } | null;
+  }
+  const [data, setData] = useState<EmployeeData[]>([]);
+  const [roles, setRoles] = useState<{ id: number; name: string }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -107,12 +117,12 @@ export default function EmployeesPage() {
           setConfirmState({ isOpen: false, action: null, targetId: null });
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (confirmState.action === "delete") {
-        alert(err.message);
+        if (err instanceof Error) alert(err.message);
         setConfirmState({ isOpen: false, action: null, targetId: null });
       } else {
-        setError(err.message);
+        if (err instanceof Error) setError(err.message);
         setConfirmState({ isOpen: false, action: null, targetId: null });
       }
     } finally {
@@ -126,14 +136,14 @@ export default function EmployeesPage() {
     setIsModalOpen(true);
   };
 
-  const handleEdit = (employee: any) => {
+  const handleEdit = (employee: EmployeeData) => {
     setEditingId(employee.id);
     setFormData({
       username: employee.username,
       password: "", // Leave blank, only update if typed
       firstName: employee.firstName,
       lastName: employee.lastName,
-      roleId: employee.roleId,
+      roleId: employee.roleId?.toString() || "",
       imageUrl: employee.imageUrl || "",
     });
     setIsModalOpen(true);
@@ -164,21 +174,11 @@ export default function EmployeesPage() {
               <h3 className="font-semibold text-text text-lg">{employee.firstName} {employee.lastName}</h3>
               <p className="text-sm text-text-muted mb-5">@{employee.username}</p>
               <Badge variant={employee.role?.name === "admin" ? "primary" : "default"}>{employee.role?.name || "ไม่มีสิทธิ์"}</Badge>
-              <div className="absolute top-4 right-4 flex gap-1 opacity-0 group-hover:opacity-100 transition-all">
-                <button 
-                  onClick={() => handleEdit(employee)}
-                  className="p-2 bg-gray-50 text-gray-500 hover:text-primary hover:bg-primary/10 rounded-lg shadow-sm"
-                  title="แก้ไข"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                </button>
-                <button 
-                  onClick={() => setConfirmState({ isOpen: true, action: "delete", targetId: employee.id })}
-                  className="p-2 bg-gray-50 text-gray-500 hover:text-danger hover:bg-danger/10 rounded-lg shadow-sm"
-                  title="ลบ"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                </button>
+              <div className="absolute top-4 right-4 flex gap-1 opacity-0 group-hover:opacity-100 transition-all bg-gray-50/80 dark:bg-black/50 rounded-lg shadow-sm">
+                <ActionButtons 
+                  onEdit={() => handleEdit(employee)} 
+                  onDelete={() => setConfirmState({ isOpen: true, action: "delete", targetId: employee.id })} 
+                />
               </div>
             </div>
           ))}

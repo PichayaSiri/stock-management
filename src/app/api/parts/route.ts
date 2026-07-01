@@ -40,7 +40,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       if (key.startsWith("filter_") && value) {
         const columnKey = key.replace("filter_", "");
         if (allowedFilters.includes(columnKey) && partItems[columnKey as keyof typeof partItems]) {
-          conditions.push(ilike(partItems[columnKey as keyof typeof partItems] as any, `%${value}%`));
+          conditions.push(ilike(partItems[columnKey as keyof typeof partItems] as import("drizzle-orm").AnyColumn, `%${value}%`));
         }
       }
     }
@@ -51,8 +51,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     let orderByClause = desc(partItems.createdAt);
     if (sortBy && partItems[sortBy as keyof typeof partItems]) {
       orderByClause = sortOrder === "asc" 
-        ? asc(partItems[sortBy as keyof typeof partItems] as any)
-        : desc(partItems[sortBy as keyof typeof partItems] as any);
+        ? asc(partItems[sortBy as keyof typeof partItems] as import("drizzle-orm").AnyColumn)
+        : desc(partItems[sortBy as keyof typeof partItems] as import("drizzle-orm").AnyColumn);
     }
 
     // Fetch count for pagination
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         SUM(quantity * price)::numeric as "totalValue"
       FROM part_items
     `);
-    const stats = statsResult.rows[0] as any || { totalParts: 0, lowStockParts: 0, totalValue: 0 };
+    const stats = (statsResult.rows[0] as Record<string, unknown>) || { totalParts: 0, lowStockParts: 0, totalValue: 0 };
 
     // Fetch data
     const parts = await db
@@ -138,7 +138,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json(newPart[0], { status: 201 });
   } catch (error: unknown) {
     console.error("Error creating part:", error);
-    if (error instanceof Error && 'code' in error && (error as any).code === "23505") { // unique violation in pg
+    if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") { // unique violation in pg
       return NextResponse.json(
         { message: "Part code already exists" },
         { status: 409 }
@@ -195,7 +195,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json(updatedPart[0], { status: 200 });
   } catch (error: unknown) {
     console.error("Error updating part:", error);
-    if (error instanceof Error && 'code' in error && (error as any).code === "23505") { // unique violation in pg
+    if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") { // unique violation in pg
       return NextResponse.json(
         { message: "Part code already exists" },
         { status: 409 }

@@ -32,8 +32,8 @@ export async function POST(request: Request) {
       .returning();
 
     return NextResponse.json(newVehicle[0], { status: 201 });
-  } catch (error: any) {
-    if (error.code === "23505") {
+  } catch (error: unknown) {
+    if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "License plate already exists" }, { status: 409 });
     }
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
@@ -67,8 +67,8 @@ export async function PUT(request: Request) {
     }
 
     return NextResponse.json(updatedVehicle[0], { status: 200 });
-  } catch (error: any) {
-    if (error.code === "23505") {
+  } catch (error: unknown) {
+    if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "License plate already exists" }, { status: 409 });
     }
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
@@ -87,7 +87,8 @@ export async function DELETE(request: Request) {
     await db.update(vehicles).set({ deletedAt: new Date() }).where(eq(vehicles.id, Number(id)));
 
     return NextResponse.json({ message: "Success" }, { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    console.error(error);
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
   }
 }

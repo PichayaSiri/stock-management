@@ -33,8 +33,8 @@ export async function PUT(
     }
 
     return NextResponse.json(updatedRole[0], { status: 200 });
-  } catch (error: any) {
-    if (error.code === "23505") {
+  } catch (error: unknown) {
+    if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "Role name already exists" }, { status: 409 });
     }
     console.error("Error updating role:", error);

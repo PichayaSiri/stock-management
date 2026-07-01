@@ -17,12 +17,25 @@ const menuItems = [
   { id: "roles", href: "/roles", label: "จัดการสิทธิ์", icon: "🔑" },
 ];
 
+interface UserPermissions {
+  [key: string]: { read?: boolean; write?: boolean; delete?: boolean };
+}
+
+interface CurrentUser {
+  id: number;
+  username: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+  permissions: UserPermissions;
+}
+
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
-  const [permissions, setPermissions] = useState<any>({});
-  const [user, setUser] = useState<any>(null);
+  const [permissions, setPermissions] = useState<UserPermissions>({});
+  const [user, setUser] = useState<CurrentUser | null>(null);
   
   // Auto-hiding topbar state
   const [showMobileHeader, setShowMobileHeader] = useState(true);

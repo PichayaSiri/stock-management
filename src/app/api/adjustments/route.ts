@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       if (key.startsWith("filter_") && value) {
         const columnKey = key.replace("filter_", "");
         if (adjustments[columnKey as keyof typeof adjustments]) {
-          conditions.push(ilike(adjustments[columnKey as keyof typeof adjustments] as any, `%${value}%`));
+          conditions.push(ilike(adjustments[columnKey as keyof typeof adjustments] as import("drizzle-orm").AnyColumn, `%${value}%`));
         }
       }
     }
@@ -34,8 +34,8 @@ export async function GET(request: Request) {
     let orderByClause = [desc(adjustments.createdAt)];
     if (sortBy && adjustments[sortBy as keyof typeof adjustments]) {
       orderByClause = sortOrder === "asc" 
-        ? [asc(adjustments[sortBy as keyof typeof adjustments] as any)]
-        : [desc(adjustments[sortBy as keyof typeof adjustments] as any)];
+        ? [asc(adjustments[sortBy as keyof typeof adjustments] as import("drizzle-orm").AnyColumn)]
+        : [desc(adjustments[sortBy as keyof typeof adjustments] as import("drizzle-orm").AnyColumn)];
     }
 
     const countResult = await db.select({ count: sql<number>`count(*)::int` }).from(adjustments).where(whereClause);
@@ -54,7 +54,7 @@ export async function GET(request: Request) {
         (SELECT COUNT(*) FROM adjustments)::int as "totalAdjustments",
         (SELECT COUNT(*) FROM adjustments WHERE adjustment_date >= NOW() - INTERVAL '7 days')::int as "recentAdjustments"
     `);
-    const stats = statsResult.rows[0] as any || { totalAdjustments: 0, recentAdjustments: 0 };
+    const stats = (statsResult.rows[0] as Record<string, unknown>) || { totalAdjustments: 0, recentAdjustments: 0 };
 
     return NextResponse.json({
       data,
@@ -105,8 +105,8 @@ export async function POST(request: Request) {
     await db.update(partItems).set({ quantity: nQty }).where(eq(partItems.id, pId));
 
     return NextResponse.json(newAdj[0], { status: 201 });
-  } catch (error: any) {
-    if (error.code === "23505") {
+  } catch (error: unknown) {
+    if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "Document No already exists" }, { status: 409 });
     }
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });

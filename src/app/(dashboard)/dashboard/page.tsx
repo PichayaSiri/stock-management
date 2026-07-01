@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Table, { ColumnDef } from "@/components/ui/Table";
 import Badge from "@/components/ui/Badge";
+import { PartItem } from "@/db/schema";
 import {
   BarChart,
   Bar,
@@ -16,27 +17,27 @@ import {
   Line,
 } from "recharts";
 
-const mockDataParts = [
-  { name: "Engine Oil", received: 400, requested: 240 },
-  { name: "Brake Pad", received: 300, requested: 139 },
-  { name: "Air Filter", received: 200, requested: 980 },
-  { name: "Spark Plug", received: 278, requested: 390 },
-  { name: "Battery", received: 189, requested: 480 },
-];
-
-const mockDataVehicles = [
-  { name: "Truck A-01", amount: 4000 },
-  { name: "Truck B-12", amount: 3000 },
-  { name: "Truck C-05", amount: 2000 },
-  { name: "Truck D-99", amount: 2780 },
-  { name: "Truck E-42", amount: 1890 },
-];
-
 export default function DashboardPage() {
   const [timeRange, setTimeRange] = useState("monthly");
   const [viewBy, setViewBy] = useState("parts");
-  const [parts, setParts] = useState<any[]>([]);
+  const [parts, setParts] = useState<PartItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  interface DashboardStats {
+    totalRequisitions: number;
+    totalReceives: number;
+    partsStats: { name: string; received: number; requested: number }[];
+    vehiclesStats: { name: string; amount: number }[];
+    trendStats: { name: string; received: number; requested: number }[];
+  }
+
+  const [stats, setStats] = useState<DashboardStats>({
+    totalRequisitions: 0,
+    totalReceives: 0,
+    partsStats: [],
+    vehiclesStats: [],
+    trendStats: []
+  });
 
   useEffect(() => {
     const fetchParts = async () => {
@@ -48,20 +49,36 @@ export default function DashboardPage() {
         }
       } catch (err) {
         console.error(err);
-      } finally {
-        setIsLoading(false);
       }
     };
     fetchParts();
   }, []);
 
+  useEffect(() => {
+    const fetchStats = async () => {
+      setIsLoading(true);
+      try {
+        const res = await fetch(`/api/dashboard?timeRange=${timeRange}`);
+        if (res.ok) {
+          const result = await res.json();
+          setStats(result);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchStats();
+  }, [timeRange]);
+
   const lowStockParts = parts.filter(p => p.quantity <= p.minQuantity);
 
-  const lowStockColumns: ColumnDef<any>[] = [
+  const lowStockColumns: ColumnDef<PartItem>[] = [
     { header: "รหัส", key: "partCode" },
     { header: "ชื่ออะไหล่", key: "name" },
-    { 
-      header: "คงเหลือ", 
+    {
+      header: "คงเหลือ",
       key: "quantity",
       align: "right",
       cell: (item) => (
@@ -117,8 +134,8 @@ export default function DashboardPage() {
               <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>
             </div>
           </div>
-          <div className="text-sm font-medium text-text-muted">รายการเบิกทั้งหมด (จำลอง)</div>
-          <div className="text-3xl font-bold text-text mt-1">342</div>
+          <div className="text-sm font-medium text-text-muted">รายการเบิกทั้งหมด</div>
+          <div className="text-3xl font-bold text-text mt-1">{isLoading ? "..." : stats.totalRequisitions}</div>
         </div>
         <div className="bg-white dark:bg-surface rounded-xl p-6 border border-border shadow-sm flex flex-col hover:shadow-md transition-shadow">
           <div className="flex justify-between items-start">
@@ -126,8 +143,8 @@ export default function DashboardPage() {
               <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
             </div>
           </div>
-          <div className="text-sm font-medium text-text-muted">รายการรับเข้าทั้งหมด (จำลอง)</div>
-          <div className="text-3xl font-bold text-text mt-1">156</div>
+          <div className="text-sm font-medium text-text-muted">รายการรับเข้าทั้งหมด</div>
+          <div className="text-3xl font-bold text-text mt-1">{isLoading ? "..." : stats.totalReceives}</div>
         </div>
         <div className="bg-white dark:bg-surface rounded-xl p-6 border border-border shadow-sm flex flex-col hover:shadow-md transition-shadow">
           <div className="flex justify-between items-start">
@@ -139,7 +156,7 @@ export default function DashboardPage() {
           <div className="text-3xl font-bold text-danger mt-1">{isLoading ? "..." : lowStockParts.length}</div>
         </div>
       </div>
-      
+
       <div className="bg-white dark:bg-surface rounded-xl shadow-sm border border-border flex flex-col">
         <div className="px-6 py-5 border-b border-border flex justify-between items-center">
           <h2 className="text-lg font-semibold text-text flex items-center gap-2">
@@ -167,23 +184,23 @@ export default function DashboardPage() {
           <div className="h-[350px] min-h-[350px] mt-4 w-full min-w-0 relative">
             <ResponsiveContainer width="100%" height="100%">
               {viewBy === "parts" ? (
-                <BarChart data={mockDataParts}>
+                <BarChart data={stats.partsStats}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="name" />
                   <YAxis />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="received" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="requested" fill="var(--color-cta)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="received" fill="var(--color-primary)" radius={[4, 4, 0, 0]} name="รับเข้า (ชิ้น)" />
+                  <Bar dataKey="requested" fill="var(--color-cta)" radius={[4, 4, 0, 0]} name="เบิกออก (ชิ้น)" />
                 </BarChart>
               ) : (
-                <BarChart data={mockDataVehicles}>
+                <BarChart data={stats.vehiclesStats}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} />
                   <XAxis dataKey="name" />
                   <YAxis />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="amount" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="amount" fill="var(--color-primary)" radius={[4, 4, 0, 0]} name="มูลค่า (บาท)" />
                 </BarChart>
               )}
             </ResponsiveContainer>
@@ -194,14 +211,14 @@ export default function DashboardPage() {
           <h2 className="text-2xl font-semibold text-text">แนวโน้ม ({timeRange === "weekly" ? "รายสัปดาห์" : "รายเดือน"})</h2>
           <div className="h-[350px] min-h-[350px] mt-4 w-full min-w-0 relative">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={mockDataParts}>
+              <LineChart data={stats.trendStats}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="name" />
                 <YAxis />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="received" stroke="var(--color-primary)" strokeWidth={2} />
-                <Line type="monotone" dataKey="requested" stroke="var(--color-cta)" strokeWidth={2} />
+                <Line type="monotone" dataKey="received" stroke="var(--color-primary)" strokeWidth={2} name="รับเข้า (ชิ้น)" />
+                <Line type="monotone" dataKey="requested" stroke="var(--color-cta)" strokeWidth={2} name="เบิกออก (ชิ้น)" />
               </LineChart>
             </ResponsiveContainer>
           </div>

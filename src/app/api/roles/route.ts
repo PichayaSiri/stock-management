@@ -23,8 +23,8 @@ export async function POST(request: Request) {
       .returning();
 
     return NextResponse.json(newRole[0], { status: 201 });
-  } catch (error: any) {
-    if (error.code === "23505") {
+  } catch (error: unknown) {
+    if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "Role already exists" }, { status: 409 });
     }
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });

@@ -160,10 +160,9 @@ export default function Table<T>({
                   {columns.map((col) => (
                     <td
                       key={col.key}
-                      className={`px-5 py-3.5 text-text  transition-colors ${col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left"
-                        }`}
+                      className={`px-5 py-3.5 text-text  transition-colors ${col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left"}`}
                     >
-                      {col.cell ? col.cell(item) : (item as any)[col.key]}
+                      {col.cell ? col.cell(item) : (item as Record<string, unknown>)[col.key] as React.ReactNode}
                     </td>
                   ))}
                 </tr>

@@ -39,8 +39,8 @@ export async function POST(request: Request) {
       .returning();
 
     return NextResponse.json({ message: "Success" }, { status: 201 });
-  } catch (error: any) {
-    if (error.code === "23505") {
+  } catch (error: unknown) {
+    if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "Username already exists" }, { status: 409 });
     }
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
@@ -56,7 +56,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ message: "Employee ID is required" }, { status: 400 });
     }
 
-    const updateData: any = {
+    const updateData: Partial<typeof employees.$inferInsert> = {
       username,
       firstName,
       lastName,
@@ -80,8 +80,8 @@ export async function PUT(request: Request) {
     }
 
     return NextResponse.json({ message: "Success" }, { status: 200 });
-  } catch (error: any) {
-    if (error.code === "23505") {
+  } catch (error: unknown) {
+    if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "Username already exists" }, { status: 409 });
     }
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
@@ -100,7 +100,8 @@ export async function DELETE(request: Request) {
     await db.update(employees).set({ deletedAt: new Date() }).where(eq(employees.id, Number(id)));
 
     return NextResponse.json({ message: "Success" }, { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    console.error(error);
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });
   }
 }

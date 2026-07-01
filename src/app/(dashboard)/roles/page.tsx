@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import Input from "@/components/ui/Input";
+import ActionButtons from "@/components/ui/ActionButtons";
+import { Role } from "@/db/schema";
 
 const availableMenus = [
   { id: "dashboard", label: "แดชบอร์ด" },
@@ -18,7 +20,7 @@ const availableMenus = [
 ];
 
 export default function RolesPage() {
-  const [data, setData] = useState<any[]>([]);
+  const [data, setData] = useState<Role[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -49,7 +51,7 @@ export default function RolesPage() {
     setFormData({ name: "", description: "" });
     
     // Default permissions (empty/false)
-    const defaultPerms: any = {};
+    const defaultPerms: Record<string, { read: boolean; write: boolean; delete: boolean }> = {};
     availableMenus.forEach(m => {
       defaultPerms[m.id] = { read: false, write: false, delete: false };
     });
@@ -60,17 +62,18 @@ export default function RolesPage() {
     setIsModalOpen(true);
   };
 
-  const openEditModal = (role: any) => {
+  const openEditModal = (role: Role) => {
     setEditingId(role.id);
     setFormData({ name: role.name, description: role.description || "" });
     
     // Load existing permissions
-    const loadedPerms: any = {};
+    const loadedPerms: Record<string, { read: boolean; write: boolean; delete: boolean }> = {};
     availableMenus.forEach(m => {
+      const p = (role.permissions as Record<string, { read: boolean; write: boolean; delete: boolean } | undefined>)?.[m.id];
       loadedPerms[m.id] = {
-        read: role.permissions?.[m.id]?.read || false,
-        write: role.permissions?.[m.id]?.write || false,
-        delete: role.permissions?.[m.id]?.delete || false,
+        read: p?.read || false,
+        write: p?.write || false,
+        delete: p?.delete || false,
       };
     });
     setPermissions(loadedPerms);
@@ -90,8 +93,8 @@ export default function RolesPage() {
         throw new Error(d.message || "ลบสิทธิ์ผู้ใช้งานไม่สำเร็จ");
       }
       await fetchData();
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err: unknown) {
+      if (err instanceof Error) alert(err.message);
     }
   };
 
@@ -127,8 +130,8 @@ export default function RolesPage() {
 
       await fetchData();
       setIsModalOpen(false);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      if (err instanceof Error) setError(err.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -158,7 +161,8 @@ export default function RolesPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {data.map((role) => {
-            const accessibleMenus = availableMenus.filter(m => role.permissions?.[m.id]?.read || role.permissions?.[m.id]?.write || role.permissions?.[m.id]?.delete);
+            const perms = role.permissions as Record<string, { read: boolean; write: boolean; delete: boolean } | undefined> | null;
+            const accessibleMenus = availableMenus.filter(m => perms?.[m.id]?.read || perms?.[m.id]?.write || perms?.[m.id]?.delete);
             return (
               <div key={role.id} className="group relative bg-white dark:bg-surface border border-border rounded-2xl p-5 hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:hover:shadow-[0_8px_30px_rgb(255,255,255,0.02)] transition-all duration-300 flex flex-col h-full overflow-hidden">
                 {role.name === "admin" && <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-blue-500" />}
@@ -177,18 +181,10 @@ export default function RolesPage() {
                   </div>
                   
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={() => openEditModal(role)} className="p-1.5 text-gray-500 hover:text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer" title="แก้ไข">
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                      </svg>
-                    </button>
-                    {role.name !== "admin" && (
-                      <button onClick={() => handleDelete(role.id)} className="p-1.5 text-gray-500 hover:text-danger hover:bg-danger/10 rounded-lg transition-colors cursor-pointer" title="ลบ">
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      </button>
-                    )}
+                    <ActionButtons 
+                      onEdit={() => openEditModal(role)} 
+                      onDelete={role.name !== "admin" ? () => handleDelete(role.id) : undefined} 
+                    />
                   </div>
                 </div>
                 
@@ -202,7 +198,7 @@ export default function RolesPage() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {accessibleMenus.slice(0, 5).map(menu => {
-                      const p = role.permissions?.[menu.id] || {};
+                      const p = (role.permissions as Record<string, { read: boolean; write: boolean; delete: boolean } | undefined> | null)?.[menu.id] || { read: false, write: false, delete: false };
                       const level = (p.read && p.write && p.delete) ? "bg-green-500" : "bg-blue-500";
                       return (
                         <span key={menu.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-gray-50 border border-gray-100 text-gray-600 dark:bg-gray-800/50 dark:border-gray-700 dark:text-gray-300">

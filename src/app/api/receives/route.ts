@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       if (key.startsWith("filter_") && value) {
         const columnKey = key.replace("filter_", "");
         if (receives[columnKey as keyof typeof receives]) {
-          conditions.push(ilike(receives[columnKey as keyof typeof receives] as any, `%${value}%`));
+          conditions.push(ilike(receives[columnKey as keyof typeof receives] as import("drizzle-orm").AnyColumn, `%${value}%`));
         }
       }
     }
@@ -34,8 +34,8 @@ export async function GET(request: Request) {
     let orderByClause = [desc(receives.createdAt)];
     if (sortBy && receives[sortBy as keyof typeof receives]) {
       orderByClause = sortOrder === "asc" 
-        ? [asc(receives[sortBy as keyof typeof receives] as any)]
-        : [desc(receives[sortBy as keyof typeof receives] as any)];
+        ? [asc(receives[sortBy as keyof typeof receives] as import("drizzle-orm").AnyColumn)]
+        : [desc(receives[sortBy as keyof typeof receives] as import("drizzle-orm").AnyColumn)];
     }
 
     const countResult = await db.select({ count: sql<number>`count(*)::int` }).from(receives).where(whereClause);
@@ -57,7 +57,7 @@ export async function GET(request: Request) {
         (SELECT COUNT(*) FROM receives)::int as "totalReceives",
         COALESCE((SELECT SUM(quantity) FROM receive_items), 0)::int as "totalItemsReceived"
     `);
-    const stats = statsResult.rows[0] as any || { totalReceives: 0, totalItemsReceived: 0 };
+    const stats = (statsResult.rows[0] as Record<string, unknown>) || { totalReceives: 0, totalItemsReceived: 0 };
 
     return NextResponse.json({
       data,
@@ -102,28 +102,61 @@ export async function POST(request: Request) {
 
     // Insert items and update stock
     for (const item of items) {
-      const pId = Number(item.partItemId);
+      let pId = Number(item.partItemId);
       const qty = Number(item.quantity);
+      const rUnitPrice = item.unitPrice ? Number(item.unitPrice) : 0;
+
+      // Handle new part item creation
+      if (item.isNew) {
+        const newPart = await db.insert(partItems).values({
+          partCode: item.partCode,
+          name: item.name,
+          unit: item.unit,
+          quantity: 0,
+          price: "0",
+        }).returning();
+        pId = newPart[0].id;
+      }
       
       await db.insert(receiveItems).values({
         receiveId,
         partItemId: pId,
         quantity: qty,
-        unitPrice: item.unitPrice ? String(item.unitPrice) : null,
+        unitPrice: rUnitPrice > 0 ? String(rUnitPrice) : null,
       });
 
-      // Update part stock
+      // Update part stock and calculate moving average price
       const currentPart = await db.query.partItems.findFirst({ where: eq(partItems.id, pId) });
       if (currentPart) {
+        const currentQty = currentPart.quantity;
+        const currentPrice = Number(currentPart.price || 0);
+        
+        let newPrice = currentPrice;
+        if (qty > 0 && rUnitPrice > 0) {
+          const totalCurrentValue = currentQty * currentPrice;
+          const totalReceivedValue = qty * rUnitPrice;
+          const totalNewQty = currentQty + qty;
+          
+          if (totalNewQty > 0) {
+            newPrice = (totalCurrentValue + totalReceivedValue) / totalNewQty;
+          }
+        } else if (qty > 0 && currentQty === 0 && rUnitPrice === 0) {
+           // If it's a completely new item with 0 price, keep it 0.
+           newPrice = 0;
+        }
+
         await db.update(partItems)
-          .set({ quantity: currentPart.quantity + qty })
+          .set({ 
+            quantity: currentPart.quantity + qty,
+            price: String(newPrice.toFixed(2))
+          })
           .where(eq(partItems.id, pId));
       }
     }
 
     return NextResponse.json(newReceive[0], { status: 201 });
-  } catch (error: any) {
-    if (error.code === "23505") {
+  } catch (error: unknown) {
+    if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "Document No already exists" }, { status: 409 });
     }
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });

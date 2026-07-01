@@ -9,10 +9,31 @@ import Combobox from "@/components/ui/Combobox";
 import { format } from "date-fns";
 
 export default function AdjustmentsPage() {
-  const [data, setData] = useState<any[]>([]);
-  const [meta, setMeta] = useState<any>({});
-  const [parts, setParts] = useState<any[]>([]);
-  const [employees, setEmployees] = useState<any[]>([]);
+  interface AdjustmentData {
+    id: number;
+    documentNo: string;
+    adjustmentDate: string | Date;
+    partItemId: number;
+    oldQuantity: number;
+    newQuantity: number;
+    adjusterId: number;
+    reason: string | null;
+    partItem: { partCode: string; name: string } | null;
+    adjuster: { firstName: string; lastName: string } | null;
+  }
+
+  interface PaginationMeta {
+    totalPages: number;
+    stats?: {
+      totalAdjustments: number;
+      recentAdjustments: number;
+    };
+  }
+
+  const [data, setData] = useState<AdjustmentData[]>([]);
+  const [meta, setMeta] = useState<Partial<PaginationMeta>>({});
+  const [parts, setParts] = useState<{ id: number; partCode: string; name: string; quantity: number }[]>([]);
+  const [employees, setEmployees] = useState<{ id: number; firstName: string; lastName: string }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -121,7 +142,7 @@ export default function AdjustmentsPage() {
     }
   };
 
-  const columns: ColumnDef<any>[] = [
+  const columns: ColumnDef<AdjustmentData>[] = [
     { header: "เลขที่เอกสาร", key: "documentNo", sortable: true, filterable: true },
     { 
       header: "วันที่", 

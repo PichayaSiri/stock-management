@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       if (key.startsWith("filter_") && value) {
         const columnKey = key.replace("filter_", "");
         if (requisitions[columnKey as keyof typeof requisitions]) {
-          conditions.push(ilike(requisitions[columnKey as keyof typeof requisitions] as any, `%${value}%`));
+          conditions.push(ilike(requisitions[columnKey as keyof typeof requisitions] as import("drizzle-orm").AnyColumn, `%${value}%`));
         }
       }
     }
@@ -34,8 +34,8 @@ export async function GET(request: Request) {
     let orderByClause = [desc(requisitions.createdAt)];
     if (sortBy && requisitions[sortBy as keyof typeof requisitions]) {
       orderByClause = sortOrder === "asc" 
-        ? [asc(requisitions[sortBy as keyof typeof requisitions] as any)]
-        : [desc(requisitions[sortBy as keyof typeof requisitions] as any)];
+        ? [asc(requisitions[sortBy as keyof typeof requisitions] as import("drizzle-orm").AnyColumn)]
+        : [desc(requisitions[sortBy as keyof typeof requisitions] as import("drizzle-orm").AnyColumn)];
     }
 
     const countResult = await db.select({ count: sql<number>`count(*)::int` }).from(requisitions).where(whereClause);
@@ -62,7 +62,7 @@ export async function GET(request: Request) {
         (SELECT COUNT(*) FROM requisitions)::int as "totalRequisitions",
         (SELECT COUNT(*) FROM requisitions WHERE status = 'pending')::int as "pendingRequisitions"
     `);
-    const stats = statsResult.rows[0] as any || { totalRequisitions: 0, pendingRequisitions: 0 };
+    const stats = (statsResult.rows[0] as Record<string, unknown>) || { totalRequisitions: 0, pendingRequisitions: 0 };
 
     return NextResponse.json({
       data,
@@ -116,9 +116,9 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(newRequisition[0], { status: 201 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error creating requisition:", error);
-    if (error.code === "23505") {
+    if (error instanceof Error && 'code' in error && (error as {code: string}).code === "23505") {
       return NextResponse.json({ message: "Document No already exists" }, { status: 409 });
     }
     return NextResponse.json({ message: "Internal Server Error" }, { status: 500 });

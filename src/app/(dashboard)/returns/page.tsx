@@ -9,10 +9,30 @@ import Combobox from "@/components/ui/Combobox";
 import { format } from "date-fns";
 
 export default function ReturnsPage() {
-  const [data, setData] = useState<any[]>([]);
-  const [meta, setMeta] = useState<any>({});
-  const [parts, setParts] = useState<any[]>([]);
-  const [employees, setEmployees] = useState<any[]>([]);
+  interface ReturnData {
+    id: number;
+    documentNo: string;
+    returnDate: string | Date;
+    returnerId: number;
+    receiverId: number;
+    requisitionId: number | null;
+    remarks: string | null;
+    returner: { firstName: string; lastName: string } | null;
+    items: { partItemId: number; quantity: number }[];
+  }
+
+  interface PaginationMeta {
+    totalPages: number;
+    stats?: {
+      totalReturns: number;
+      totalItemsReturned: number;
+    };
+  }
+
+  const [data, setData] = useState<ReturnData[]>([]);
+  const [meta, setMeta] = useState<Partial<PaginationMeta>>({});
+  const [parts, setParts] = useState<{ id: number; partCode: string; name: string }[]>([]);
+  const [employees, setEmployees] = useState<{ id: number; firstName: string; lastName: string }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -141,7 +161,7 @@ export default function ReturnsPage() {
     }
   };
 
-  const columns: ColumnDef<any>[] = [
+  const columns: ColumnDef<ReturnData>[] = [
     { header: "เลขที่เอกสาร", key: "documentNo", sortable: true, filterable: true },
     { 
       header: "วันที่คืน", 
